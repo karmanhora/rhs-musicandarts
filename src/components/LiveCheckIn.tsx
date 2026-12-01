@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
-import { CheckCircle2, Maximize2, RefreshCw, Timer, Users, X } from "lucide-react";
+import { CheckCircle2, RefreshCw, Timer, Users, X } from "lucide-react";
 import {
   Alert,
   Badge,
@@ -22,6 +22,7 @@ import { usePrograms } from "../hooks/usePrograms";
 import { eventTypeChip, eventTypeLabel } from "../lib/constants";
 import { endOfDay, fmtTime, mmss, relativeDay, startOfDay } from "../lib/date";
 import { FullScreenCheckIn } from "./FullScreenCheckIn";
+import { FullScreenToggle } from "./FullScreenToggle";
 
 /** Sessions live for five minutes (see `start_checkin_session`). */
 const SESSION_MS = 5 * 60 * 1000;
@@ -344,15 +345,12 @@ export function LiveCheckIn({ event, onExit }: { event: EventRow; onExit: () => 
             )}
 
             {!expired ? (
-              <Button
+              <FullScreenToggle
                 block
-                variant="secondary"
-                size="lg"
-                onClick={openDisplay}
-                icon={<Maximize2 className="h-4 w-4" />}
-              >
-                Full-screen display
-              </Button>
+                expanded={false}
+                label="Full-screen display"
+                onToggle={openDisplay}
+              />
             ) : null}
           </Card>
 

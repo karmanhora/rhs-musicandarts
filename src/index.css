@@ -1451,6 +1451,93 @@ html.native-app nav * {
   transform: scale(0.99);
 }
 
+/*
+ * The full-screen control on the projected code. The glyph pair is the Uiverse
+ * "expand" checkbox (by catraco), re-cut for this palette: the glyphs are
+ * `currentColor`, so they follow the button they sit in; the target is the 44px
+ * minimum; and the pop uses the site's own easing. Reduced motion removes the
+ * pop with the rest of the app's animation (see the blocks below).
+ */
+.cue-screen-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  border: 1px solid var(--cue-line-strong);
+  border-radius: var(--radius-control);
+  background: var(--cue-panel);
+  color: var(--cue-ink);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color var(--motion-short) var(--ease-standard),
+    color var(--motion-short) var(--ease-standard);
+}
+
+.cue-screen-toggle:hover {
+  background: var(--cue-raised);
+  color: var(--cue-leaf);
+}
+
+.cue-screen-toggle-block {
+  width: 100%;
+}
+
+.cue-screen-glyphs {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 1rem;
+  height: 1rem;
+}
+
+.cue-screen-glyphs svg {
+  grid-area: 1 / 1;
+  width: 1rem;
+  height: 1rem;
+  fill: currentColor;
+  animation: cue-screen-glyph var(--motion-long) var(--ease-standard) both;
+}
+
+.cue-screen-glyphs .cue-screen-glyph-compress {
+  display: none;
+}
+
+.cue-screen-toggle[aria-pressed="true"] .cue-screen-glyph-expand {
+  display: none;
+}
+
+.cue-screen-toggle[aria-pressed="true"] .cue-screen-glyph-compress {
+  display: block;
+}
+
+@keyframes cue-screen-glyph {
+  0% {
+    opacity: 0;
+    transform: scale(0);
+  }
+  50% {
+    transform: scale(1.15);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cue-screen-glyphs svg {
+    animation: none;
+  }
+}
+
+.reduce-motion .cue-screen-glyphs svg {
+  animation: none;
+}
+
 /* The mark that lands when a check-in is recorded. */
 .checkin-mark {
   animation: checkin-mark 380ms var(--spring-snappy) both;

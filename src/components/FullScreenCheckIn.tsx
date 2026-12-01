@@ -1,8 +1,9 @@
 import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { QRCodeSVG } from "qrcode.react";
-import { Minimize2, Timer } from "lucide-react";
-import { Button, cn } from "./ui";
+import { Timer } from "lucide-react";
+import { cn } from "./ui";
+import { FullScreenToggle } from "./FullScreenToggle";
 import type { EventRow } from "../lib/types";
 import { fmtTime, mmss, relativeDay } from "../lib/date";
 
@@ -105,15 +106,12 @@ export function FullScreenCheckIn({
               {relativeDay(event.date)} · {event.all_day ? "All day" : fmtTime(event.date)}
             </p>
           </div>
-          <Button
+          <FullScreenToggle
             autoFocus
-            variant="secondary"
-            size="lg"
-            onClick={() => onExitRef.current()}
-            icon={<Minimize2 className="h-4 w-4" />}
-          >
-            Exit full screen
-          </Button>
+            expanded
+            label="Exit full screen"
+            onToggle={() => onExitRef.current()}
+          />
         </header>
 
         <div className="flex flex-1 flex-col items-center justify-center gap-5 text-center">
