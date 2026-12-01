@@ -203,6 +203,16 @@ export const moveProgramToGroup = (programId: string, groupId: string | null) =>
 export const addProgramSection = (programId: string, name: string) =>
   callRpc("add_program_section", { p_ensemble: programId, p_name: name.trim() });
 
+/**
+ * A member names their own instrument or section and is placed in it. The
+ * section is created when the program does not have it yet, and an existing one
+ * (in any case) is reused rather than duplicated. Only the caller's own
+ * membership moves; a section leader is refused, because their section is what
+ * they are allowed to mark.
+ */
+export const addMyProgramSection = (programId: string, name: string) =>
+  callRpc("add_my_program_section", { p_ensemble: programId, p_name: name.trim() });
+
 /** Director-only: rename a section; the people in it stay in it. */
 export const renameProgramSection = (sectionId: string, name: string) =>
   callRpc("rename_program_section", { p_section: sectionId, p_name: name.trim() });

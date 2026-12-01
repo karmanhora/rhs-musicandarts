@@ -97,7 +97,7 @@ export function JoinProgramScreen({ standalone = false }: { standalone?: boolean
       <PageHeader
         kicker={["Join a program", auth.email].filter(Boolean).join(" · ")}
         title="Join a program"
-        note="Type the code your director gave you. Joining puts you on that program's roster as a student — its rehearsals, its calendar and your own attendance. There is nothing to pick first."
+        note="Type the code your director gave you. Joining puts you on that program's roster as a student — its rehearsals, its calendar and your own attendance. Once you're in, name your instrument or section under Profile → My section."
       />
 
       {/* Point teachers at the teacher door — which, since migration 035, needs

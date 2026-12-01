@@ -24,6 +24,8 @@ import {
   Card,
   ConfirmSheet,
   EmptyState,
+  Field,
+  Input,
   List,
   PageHeader,
   ProgressRing,
@@ -36,6 +38,7 @@ import {
 import { ProfileForm } from "../components/ProfileForm";
 import { CapabilityList, RoleBadges } from "../components/CapabilityList";
 import {
+  addMyProgramSection,
   getMyAttendancePct,
   getMyAttendanceTrend,
   setMemberSection,
@@ -61,9 +64,10 @@ import { fmtDate, relativeDay } from "../lib/date";
  * the same pair the home screen's ring uses, so the numbers can't drift. Nothing
  * here needs a staff role.
  *
- * Editing your own name, biography and picture is the one write this screen
- * makes, and it goes through `profiles` under RLS — roles, sections and program
- * membership are *not* editable here (see `CapabilityList`, which shows why).
+ * Editing your own name, biography and picture goes through `profiles` under
+ * RLS. Your section is the one membership field you change here, through
+ * `set_member_section()` or `add_my_program_section()` — both place only you.
+ * Roles and program membership itself are not editable (see `CapabilityList`).
  */
 function verdict(pct: number): string {
   if (pct >= 80) return "In good standing.";
@@ -100,6 +104,8 @@ export function ProfileScreen() {
   const [editOpen, setEditOpen] = useState(false);
   const [sectionOpen, setSectionOpen] = useState(false);
   const [busySection, setBusySection] = useState<string | null>(null);
+  const [newSection, setNewSection] = useState("");
+  const [addingSection, setAddingSection] = useState(false);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [confirmProgramArchive, setConfirmProgramArchive] = useState(false);
@@ -160,6 +166,28 @@ export function ProfileScreen() {
     }
     setSectionOpen(false);
     toast.success("Section updated.");
+    await app.refresh();
+  }
+
+  /**
+   * Name an instrument the program does not list yet. The server creates the
+   * section (or reuses the one with that name) and moves only this membership;
+   * nobody else is placed, and no roster or attendance row changes.
+   */
+  async function addMyInstrument() {
+    if (!programId) return;
+    const name = newSection.trim();
+    if (!name) return;
+    setAddingSection(true);
+    const { result, error: rpcError } = await addMyProgramSection(programId, name);
+    setAddingSection(false);
+    if (rpcError || !result?.ok) {
+      toast.error(rpcError?.message || result?.message || "Could not add that instrument.");
+      return;
+    }
+    setNewSection("");
+    setSectionOpen(false);
+    toast.success(result.message || "Section added.");
     await app.refresh();
   }
 
@@ -534,21 +562,45 @@ export function ProfileScreen() {
         description="Your director can move you too."
         size="tall"
       >
-        <List>
+        <div className="space-y-4">
           {app.sections.length === 0 ? (
             <EmptyState
               title="No sections set up yet"
-              body="Your director has not created any instruments or sections for this program."
+              body="Your director has not created any yet — add your instrument below and you'll be placed in it."
             />
           ) : (
-            app.sections.map((s) => (
+            <List>
+              {app.sections.map((s) => (
+                <Row
+                  key={s.id}
+                  title={s.name}
+                  trailing={
+                    app.membership?.section_id === s.id ? (
+                      <Check
+                        aria-hidden="true"
+                        className="h-4 w-4 shrink-0 text-[var(--cue-green)]"
+                      />
+                    ) : busySection === s.id ? (
+                      <RefreshCw
+                        aria-hidden="true"
+                        className="h-4 w-4 animate-spin text-[var(--cue-subtle)]"
+                      />
+                    ) : null
+                  }
+                  onClick={
+                    busySection !== null || app.membership?.section_id === s.id
+                      ? undefined
+                      : () => void moveToSection(s.id)
+                  }
+                />
+              ))}
               <Row
-                key={s.id}
-                title={s.name}
+                title="No section"
+                subtitle="You'll show up under everyone else"
                 trailing={
-                  app.membership?.section_id === s.id ? (
+                  app.membership?.section_id === null ? (
                     <Check aria-hidden="true" className="h-4 w-4 shrink-0 text-[var(--cue-green)]" />
-                  ) : busySection === s.id ? (
+                  ) : busySection === "none" ? (
                     <RefreshCw
                       aria-hidden="true"
                       className="h-4 w-4 animate-spin text-[var(--cue-subtle)]"
@@ -556,33 +608,40 @@ export function ProfileScreen() {
                   ) : null
                 }
                 onClick={
-                  busySection !== null || app.membership?.section_id === s.id
+                  busySection !== null || app.membership?.section_id === null
                     ? undefined
-                    : () => void moveToSection(s.id)
+                    : () => void moveToSection(null)
                 }
               />
-            ))
+            </List>
           )}
-          <Row
-            title="No section"
-            subtitle="You'll show up under everyone else"
-            trailing={
-              app.membership?.section_id === null ? (
-                <Check aria-hidden="true" className="h-4 w-4 shrink-0 text-[var(--cue-green)]" />
-              ) : busySection === "none" ? (
-                <RefreshCw
-                  aria-hidden="true"
-                  className="h-4 w-4 animate-spin text-[var(--cue-subtle)]"
-                />
-              ) : null
-            }
-            onClick={
-              busySection !== null || app.membership?.section_id === null
-                ? undefined
-                : () => void moveToSection(null)
-            }
-          />
-        </List>
+
+          <div className="space-y-2 border-t border-[var(--cue-line)] pt-4">
+            <Field
+              label="Your instrument or section"
+              hint="Not on the list? Add it here and you'll be placed in it."
+            >
+              <Input
+                value={newSection}
+                onChange={(event) => setNewSection(event.target.value)}
+                placeholder="e.g. Viola"
+                maxLength={40}
+                autoComplete="off"
+                disabled={addingSection}
+              />
+            </Field>
+            <Button
+              block
+              variant="secondary"
+              icon={<Plus className="h-4 w-4" />}
+              loading={addingSection}
+              disabled={!newSection.trim()}
+              onClick={() => void addMyInstrument()}
+            >
+              Add and put me in it
+            </Button>
+          </div>
+        </div>
       </Sheet>
 
       <ConfirmSheet
