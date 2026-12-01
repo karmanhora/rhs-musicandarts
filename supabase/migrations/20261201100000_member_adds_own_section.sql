@@ -21,8 +21,10 @@
 --          scope they may mark, so moving it stays a director's decision;
 --        * the program's section count keeps `create_program()`'s cap of 60, so
 --          one account cannot fill the list with junk.
---      It writes only the caller's own `memberships.section_id`. No other
---      member, program, event, attendance row or section is touched.
+--      It may add one section row (the whole program sees it). Otherwise it
+--      writes only the caller's own `memberships.section_id`; no other member,
+--      program, event or attendance row is touched, and no existing section is
+--      edited or removed.
 --
 -- Unchanged: directors keep `add_program_section` / `rename_program_section` /
 -- `remove_program_section` (031) and `set_member_section` (20261201040000);

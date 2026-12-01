@@ -10,7 +10,6 @@ import {
   MessageSquare,
   Pencil,
   Plus,
-  RefreshCw,
   ShieldCheck,
   UserCog,
   UserPlus,
@@ -24,8 +23,6 @@ import {
   Card,
   ConfirmSheet,
   EmptyState,
-  Field,
-  Input,
   List,
   PageHeader,
   ProgressRing,
@@ -37,11 +34,10 @@ import {
 } from "../components/ui";
 import { ProfileForm } from "../components/ProfileForm";
 import { CapabilityList, RoleBadges } from "../components/CapabilityList";
+import { SectionChooserSheet } from "../components/SectionChooserSheet";
 import {
-  addMyProgramSection,
   getMyAttendancePct,
   getMyAttendanceTrend,
-  setMemberSection,
   setProgramActive,
 } from "../lib/rpc";
 import type { MyAttendanceRow } from "../lib/types";
@@ -81,7 +77,6 @@ export function ProfileScreen() {
   const { toast } = useToast();
 
   const programId = app.program?.id ?? null;
-  const profileId = app.profile?.id ?? null;
   const navigate = useNavigate();
   const name = app.profile?.display_name || app.profile?.full_name || "Member";
   const email = auth.email;
@@ -103,9 +98,6 @@ export function ProfileScreen() {
 
   const [editOpen, setEditOpen] = useState(false);
   const [sectionOpen, setSectionOpen] = useState(false);
-  const [busySection, setBusySection] = useState<string | null>(null);
-  const [newSection, setNewSection] = useState("");
-  const [addingSection, setAddingSection] = useState(false);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [confirmProgramArchive, setConfirmProgramArchive] = useState(false);
@@ -153,42 +145,6 @@ export function ProfileScreen() {
     setConfirmProgramArchive(false);
     toast.success(result.message || (app.program.active ? "Program archived." : "Program restored."));
     await app.refresh(programId);
-  }
-
-  async function moveToSection(sectionId: string | null) {
-    if (!programId || !profileId) return;
-    setBusySection(sectionId ?? "none");
-    const { result, error: rpcError } = await setMemberSection(programId, profileId, sectionId);
-    setBusySection(null);
-    if (rpcError || !result?.ok) {
-      toast.error(rpcError?.message || result?.message || "Could not change your section.");
-      return;
-    }
-    setSectionOpen(false);
-    toast.success("Section updated.");
-    await app.refresh();
-  }
-
-  /**
-   * Name an instrument the program does not list yet. The server creates the
-   * section (or reuses the one with that name) and moves only this membership;
-   * nobody else is placed, and no roster or attendance row changes.
-   */
-  async function addMyInstrument() {
-    if (!programId) return;
-    const name = newSection.trim();
-    if (!name) return;
-    setAddingSection(true);
-    const { result, error: rpcError } = await addMyProgramSection(programId, name);
-    setAddingSection(false);
-    if (rpcError || !result?.ok) {
-      toast.error(rpcError?.message || result?.message || "Could not add that instrument.");
-      return;
-    }
-    setNewSection("");
-    setSectionOpen(false);
-    toast.success(result.message || "Section added.");
-    await app.refresh();
   }
 
   async function doSignOut() {
@@ -554,95 +510,13 @@ export function ProfileScreen() {
         ) : null}
       </Sheet>
 
-      {/* --- pick my section --- */}
-      <Sheet
+      <SectionChooserSheet
         open={sectionOpen}
         onClose={() => setSectionOpen(false)}
         title="My section"
         description="Your director can move you too."
-        size="tall"
-      >
-        <div className="space-y-4">
-          {app.sections.length === 0 ? (
-            <EmptyState
-              title="No sections set up yet"
-              body="Your director has not created any yet — add your instrument below and you'll be placed in it."
-            />
-          ) : (
-            <List>
-              {app.sections.map((s) => (
-                <Row
-                  key={s.id}
-                  title={s.name}
-                  trailing={
-                    app.membership?.section_id === s.id ? (
-                      <Check
-                        aria-hidden="true"
-                        className="h-4 w-4 shrink-0 text-[var(--cue-green)]"
-                      />
-                    ) : busySection === s.id ? (
-                      <RefreshCw
-                        aria-hidden="true"
-                        className="h-4 w-4 animate-spin text-[var(--cue-subtle)]"
-                      />
-                    ) : null
-                  }
-                  onClick={
-                    busySection !== null || app.membership?.section_id === s.id
-                      ? undefined
-                      : () => void moveToSection(s.id)
-                  }
-                />
-              ))}
-              <Row
-                title="No section"
-                subtitle="You'll show up under everyone else"
-                trailing={
-                  app.membership?.section_id === null ? (
-                    <Check aria-hidden="true" className="h-4 w-4 shrink-0 text-[var(--cue-green)]" />
-                  ) : busySection === "none" ? (
-                    <RefreshCw
-                      aria-hidden="true"
-                      className="h-4 w-4 animate-spin text-[var(--cue-subtle)]"
-                    />
-                  ) : null
-                }
-                onClick={
-                  busySection !== null || app.membership?.section_id === null
-                    ? undefined
-                    : () => void moveToSection(null)
-                }
-              />
-            </List>
-          )}
-
-          <div className="space-y-2 border-t border-[var(--cue-line)] pt-4">
-            <Field
-              label="Your instrument or section"
-              hint="Not on the list? Add it here and you'll be placed in it."
-            >
-              <Input
-                value={newSection}
-                onChange={(event) => setNewSection(event.target.value)}
-                placeholder="e.g. Viola"
-                maxLength={40}
-                autoComplete="off"
-                disabled={addingSection}
-              />
-            </Field>
-            <Button
-              block
-              variant="secondary"
-              icon={<Plus className="h-4 w-4" />}
-              loading={addingSection}
-              disabled={!newSection.trim()}
-              onClick={() => void addMyInstrument()}
-            >
-              Add and put me in it
-            </Button>
-          </div>
-        </div>
-      </Sheet>
+        allowNoSection
+      />
 
       <ConfirmSheet
         open={confirmProgramArchive}

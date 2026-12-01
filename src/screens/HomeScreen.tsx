@@ -7,11 +7,13 @@ import {
   ClipboardCheck,
   MapPin,
   QrCode,
+  UserRound,
 } from "lucide-react";
 import {
   Alert,
   Badge,
   Button,
+  Card,
   EmptyState,
   List,
   Metric,
@@ -31,6 +33,7 @@ import type { EmbeddedMembership } from "../lib/queries";
 import { getMyAttendancePct, getMyAttendanceTrend } from "../lib/rpc";
 import type { EventRow, MyAttendanceRow } from "../lib/types";
 import { PersonalizationPrompt } from "../components/PersonalizationPrompt";
+import { SectionChooserSheet } from "../components/SectionChooserSheet";
 import { usePrograms } from "../hooks/usePrograms";
 import { usePreferences } from "../hooks/usePreferences";
 import type { DashboardModuleId } from "../lib/types";
@@ -105,6 +108,7 @@ export function HomeScreen() {
   const [percentage, setPercentage] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [sectionOpen, setSectionOpen] = useState(false);
 
   const load = useCallback(async () => {
     if (!programId) return;
@@ -174,6 +178,9 @@ export function HomeScreen() {
   const alsoUpcoming = upcoming.filter((e) => e.id !== nextEvent?.id).slice(0, 4);
   const missed = attendanceRows.filter((r) => r.status === "absent" || r.status === "late").length;
   const isNextToday = nextEvent?.id === todayEvent?.id;
+  /** Their section *is* their marking scope, so moving it is a director's call. */
+  const sectionScoped =
+    app.can("attendance.mark_section") && !app.can("attendance.mark_present");
 
   if (!programId) {
     return (
@@ -245,6 +252,29 @@ export function HomeScreen() {
             )
           }
         />
+
+        {/* A member who joined without a section is offered the chooser here,
+            on the page they land on, rather than having to find Profile. */}
+        {app.membership && !app.membership.section_id && !sectionScoped ? (
+          <Card className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex min-w-0 items-start gap-3">
+              <UserRound
+                aria-hidden="true"
+                className="mt-0.5 h-4 w-4 shrink-0 text-[var(--cue-gold)]"
+              />
+              <div className="min-w-0">
+                <p className="type-heading">Add your instrument or section</p>
+                <p className="type-meta mt-1">
+                  You're on the roster with no section yet. Pick one, or name your instrument and
+                  we'll add it.
+                </p>
+              </div>
+            </div>
+            <Button variant="secondary" onClick={() => setSectionOpen(true)}>
+              Choose section
+            </Button>
+          </Card>
+        ) : null}
 
         {/* --- the focal point: what is next, and what to do about it --- */}
         {loading && !events ? (
@@ -629,6 +659,8 @@ export function HomeScreen() {
           </aside>
         </div>
       </div>
+
+      <SectionChooserSheet open={sectionOpen} onClose={() => setSectionOpen(false)} />
     </div>
   );
 }

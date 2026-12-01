@@ -204,11 +204,12 @@ export const addProgramSection = (programId: string, name: string) =>
   callRpc("add_program_section", { p_ensemble: programId, p_name: name.trim() });
 
 /**
- * A member names their own instrument or section and is placed in it. The
- * section is created when the program does not have it yet, and an existing one
- * (in any case) is reused rather than duplicated. Only the caller's own
- * membership moves; a section leader is refused, because their section is what
- * they are allowed to mark.
+ * A member with no section yet names their own instrument and is placed in it.
+ * The section is created when the program does not have it, and an existing one
+ * (in any case) is reused rather than duplicated. Once they have a section they
+ * can only move between the ones that exist — a new instrument is a director's
+ * call. Only the caller's own membership moves, and a section leader is refused
+ * because their section is what they are allowed to mark.
  */
 export const addMyProgramSection = (programId: string, name: string) =>
   callRpc("add_my_program_section", { p_ensemble: programId, p_name: name.trim() });

@@ -10,6 +10,7 @@ import {
   PageHeader,
   useToast,
 } from "../components/ui";
+import { SectionChooserSheet } from "../components/SectionChooserSheet";
 import { joinProgramByCode } from "../lib/rpc";
 import { usePrograms } from "../hooks/usePrograms";
 import { useAuth } from "../hooks/useAuth";
@@ -45,6 +46,7 @@ export function JoinProgramScreen({ standalone = false }: { standalone?: boolean
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [chooserOpen, setChooserOpen] = useState(false);
 
   /** No profile yet? This call creates it, so it needs a name to store. */
   const needsName = !app.profile;
@@ -81,7 +83,11 @@ export function JoinProgramScreen({ standalone = false }: { standalone?: boolean
     await app.refresh(result.program_id ?? undefined);
     setBusy(false);
     toast.success(result.message ?? `You're in ${result.program_name ?? "your program"}.`);
-    if (!standalone) navigate("/");
+    // Their first placement is the one moment they may name an instrument, so
+    // ask here rather than sending them to find Profile. The standalone layout
+    // unmounts as the app shell takes over, and the dashboard carries the same
+    // offer for anybody who joins without a section.
+    if (!standalone) setChooserOpen(true);
   }
 
   const form = (
@@ -97,7 +103,7 @@ export function JoinProgramScreen({ standalone = false }: { standalone?: boolean
       <PageHeader
         kicker={["Join a program", auth.email].filter(Boolean).join(" · ")}
         title="Join a program"
-        note="Type the code your director gave you. Joining puts you on that program's roster as a student — its rehearsals, its calendar and your own attendance. Once you're in, name your instrument or section under Profile → My section."
+        note="Type the code your director gave you. Joining puts you on that program's roster as a student — its rehearsals, its calendar and your own attendance. We'll ask your instrument or section right after."
       />
 
       {/* Point teachers at the teacher door — which, since migration 035, needs
@@ -206,6 +212,18 @@ export function JoinProgramScreen({ standalone = false }: { standalone?: boolean
         >
           Sign out
         </Button>
+      ) : null}
+
+      {!standalone ? (
+        <SectionChooserSheet
+          open={chooserOpen}
+          onClose={() => {
+            setChooserOpen(false);
+            navigate("/");
+          }}
+          title="Where do you sit?"
+          description="Pick your section, or add your instrument — you can change it later."
+        />
       ) : null}
     </div>
   );
