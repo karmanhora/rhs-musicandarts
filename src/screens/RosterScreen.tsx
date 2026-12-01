@@ -129,6 +129,15 @@ export function RosterScreen() {
   const [digestError, setDigestError] = useState<string | null>(null);
   const canSeeDigest = app.can("program.manage_settings");
 
+  /**
+   * A section leader's roster is their own section (migration 20261201050000
+   * scopes the read policy), so the query only ever returns those rows. The
+   * page says which section it is rather than implying the program is small.
+   */
+  const sectionScoped =
+    app.can("attendance.mark_section") && !app.can("attendance.view_program");
+  const mySectionName = app.membership?.section?.name ?? null;
+
   const load = useCallback(async () => {
     if (!programId) return;
     try {
@@ -332,15 +341,19 @@ export function RosterScreen() {
         <PageHeader
           kicker={app.program?.short_name || app.program?.name || "Program"}
           title="Roster"
-          note={[
-            `${active.length} active`,
-            inactive.length > 0 ? `${inactive.length} removed` : null,
-            app.sections.length > 0
-              ? `${app.sections.length} ${app.sections.length === 1 ? "section" : "sections"}`
-              : null,
-          ]
-            .filter(Boolean)
-            .join(" · ")}
+          note={
+            sectionScoped
+              ? [mySectionName ?? "No section", `${active.length} active`].filter(Boolean).join(" · ")
+              : [
+                  `${active.length} active`,
+                  inactive.length > 0 ? `${inactive.length} removed` : null,
+                  app.sections.length > 0
+                    ? `${app.sections.length} ${app.sections.length === 1 ? "section" : "sections"}`
+                    : null,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")
+          }
           actions={
             <>
               {app.isDirector ? (
@@ -362,6 +375,14 @@ export function RosterScreen() {
         />
 
         {/* --- filters --- */}
+        {sectionScoped ? (
+          <Alert tone="info">
+            {mySectionName
+              ? `You can see the ${mySectionName} section only. The rest of the program's roster is hidden.`
+              : "You are not in a section yet, so there is no roster for you to see. Ask your director to add you to your section."}
+          </Alert>
+        ) : null}
+
         <div className="space-y-3">
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative min-w-[10rem] flex-1">
@@ -413,11 +434,13 @@ export function RosterScreen() {
           <div className="cue-card rounded-[var(--radius-panel)]">
             <EmptyState
               icon={<Users className="h-4 w-4" />}
-              title="The roster is empty"
+              title={sectionScoped ? "Nobody in your section yet" : "The roster is empty"}
               body={
-                app.isDirector
-                  ? "Share the join code — students appear here as soon as they use it. Or invite them by email and they are added when they accept."
-                  : "Nobody has been added to this program yet."
+                sectionScoped
+                  ? "Students appear here once they are placed in your section. Ask your director to add them."
+                  : app.isDirector
+                    ? "Share the join code — students appear here as soon as they use it. Or invite them by email and they are added when they accept."
+                    : "Nobody has been added to this program yet."
               }
               action={
                 app.isDirector ? (
