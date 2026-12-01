@@ -734,6 +734,9 @@ test.describe("live check-in projector", () => {
     await open.click();
     const display = page.getByRole("dialog", { name: "Check-in code, full screen" });
     await expect(display).toBeVisible();
+    // One control, both states: the opener is still there, above the overlay,
+    // and now reports itself pressed instead of a second button appearing.
+    await expect(open).toHaveAttribute("aria-pressed", "true");
     await expect(display.getByText(code, { exact: true })).toBeVisible();
     await expect(display.getByText(/\d+ of \d+ checked in/)).toBeVisible();
 
@@ -759,6 +762,7 @@ test.describe("live check-in projector", () => {
 
     await page.keyboard.press("Escape");
     await expect(display).toBeHidden();
+    await expect(open).toHaveAttribute("aria-pressed", "false");
     // The projector view is still running the same code underneath.
     await expect(page.getByText(code, { exact: true })).toBeVisible();
 

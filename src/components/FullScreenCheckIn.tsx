@@ -3,7 +3,6 @@ import { createPortal } from "react-dom";
 import { QRCodeSVG } from "qrcode.react";
 import { Timer } from "lucide-react";
 import { cn } from "./ui";
-import { FullScreenToggle } from "./FullScreenToggle";
 import type { EventRow } from "../lib/types";
 import { fmtTime, mmss, relativeDay } from "../lib/date";
 
@@ -106,12 +105,10 @@ export function FullScreenCheckIn({
               {relativeDay(event.date)} · {event.all_day ? "All day" : fmtTime(event.date)}
             </p>
           </div>
-          <FullScreenToggle
-            autoFocus
-            expanded
-            label="Exit full screen"
-            onToggle={() => onExitRef.current()}
-          />
+          {/* The way out is the same control that opened this display: it is
+              portalled above the overlay by `LiveCheckIn`, so the glyph swaps
+              in place. Escape and the browser's own fullscreen exit still
+              close the display too. */}
         </header>
 
         <div className="flex flex-1 flex-col items-center justify-center gap-5 text-center">

@@ -1,33 +1,29 @@
 /**
  * The full-screen control for the projected check-in code.
  *
- * The glyph pair is the Uiverse "expand" checkbox (by catraco): two corner
- * icons in one control, the expanded state swapping to the compressed one with
- * a short pop. Re-cut for this app: colour is `currentColor` from the cue
- * tokens (so it follows the surface it sits on), the target is 44px, the focus
- * ring is the shared one, and the pop uses the site's own easing and is removed
- * under reduced motion (`index.css`).
+ * A bare icon, not a pill: the Uiverse "expand" checkbox (by catraco) reduced
+ * to its glyph pair. One control holds both states — `aria-pressed` swaps the
+ * corner glyphs and the incoming one pops in — so the expand/compress change
+ * happens where the eye already is, not on a second button in the overlay.
+ * Themed with the cue tokens: the glyph is `currentColor`, a 44px target, the
+ * shared focus ring, and the site's own easing (reduced motion stops the pop).
  *
  * It is a `<button aria-pressed>` rather than the original `<input type=checkbox>`:
- * the control opens and closes the classroom display — a dialog that is not
- * persisted anywhere — so a checkbox would promise a saved setting. The
- * accessible name is the action itself ("Full-screen display" / "Exit full
- * screen"), which is also what the QA guard clicks.
+ * the control opens and closes the classroom display, a dialog that is not
+ * persisted anywhere, so a checkbox would promise a saved setting. The name
+ * stays "Full-screen display" in both states — the pressed state is what says
+ * the display is on, so the name never contradicts it.
  */
 export function FullScreenToggle({
   expanded,
   label,
   onToggle,
-  autoFocus,
-  block,
 }: {
   /** True while the display is open: the glyph becomes the "compress" one. */
   expanded: boolean;
-  /** The action, used as both the visible text and the accessible name. */
+  /** The control's accessible name and tooltip; it does not change with state. */
   label: string;
   onToggle: () => void;
-  autoFocus?: boolean;
-  block?: boolean;
 }) {
   return (
     <button
@@ -35,9 +31,8 @@ export function FullScreenToggle({
       aria-label={label}
       title={label}
       aria-pressed={expanded}
-      autoFocus={autoFocus}
       onClick={onToggle}
-      className={`cue-screen-toggle motion-press${block ? " cue-screen-toggle-block" : ""}`}
+      className="cue-screen-toggle motion-press"
     >
       <span className="cue-screen-glyphs" aria-hidden="true">
         <svg className="cue-screen-glyph-expand" viewBox="0 0 448 512" focusable="false">
@@ -47,7 +42,6 @@ export function FullScreenToggle({
           <path d="M160 64c0-17.7-14.3-32-32-32s-32 14.3-32 32v64H32c-17.7 0-32 14.3-32 32s14.3 32 32 32h96c17.7 0 32-14.3 32-32V64zM32 320c-17.7 0-32 14.3-32 32s14.3 32 32 32H96v64c0 17.7 14.3 32 32 32s32-14.3 32-32V352c0-17.7-14.3-32-32-32H32zM352 64c0-17.7-14.3-32-32-32s-32 14.3-32 32v96c0 17.7 14.3 32 32 32h96c17.7 0 32-14.3 32-32s-14.3-32-32-32H352V64zM320 320c-17.7 0-32 14.3-32 32v96c0 17.7 14.3 32 32 32s32-14.3 32-32V384h64c17.7 0 32-14.3 32-32s-14.3-32-32-32H320z" />
         </svg>
       </span>
-      {label}
     </button>
   );
 }

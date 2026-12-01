@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { QRCodeSVG } from "qrcode.react";
 import { CheckCircle2, RefreshCw, Timer, Users, X } from "lucide-react";
 import {
@@ -216,6 +217,17 @@ export function LiveCheckIn({ event, onExit }: { event: EventRow; onExit: () => 
     ? `${window.location.origin}/checkin?token=${session.token}`
     : null;
 
+  /*
+   * The full-screen control is portalled to the body and sits above both the
+   * page and the display overlay, so it is one mounted control for the whole
+   * session: pressing it swaps the glyph in place and opens the display, and
+   * the same control (now the compress glyph) closes it. While the code has
+   * expired there is nothing to enlarge, but an already-open display keeps its
+   * way out.
+   */
+  const showDisplayToggle =
+    !ended && session?.ok === true && Boolean(checkinUrl) && (display || !expired);
+
   return (
     <div className="space-y-5">
       {/* --- what this screen is running --- */}
@@ -344,14 +356,6 @@ export function LiveCheckIn({ event, onExit }: { event: EventRow; onExit: () => 
               </div>
             )}
 
-            {!expired ? (
-              <FullScreenToggle
-                block
-                expanded={false}
-                label="Full-screen display"
-                onToggle={openDisplay}
-              />
-            ) : null}
           </Card>
 
           <div className="space-y-4">
@@ -499,6 +503,19 @@ export function LiveCheckIn({ event, onExit }: { event: EventRow; onExit: () => 
           onExit={closeDisplay}
         />
       ) : null}
+
+      {showDisplayToggle
+        ? createPortal(
+            <div className="cue-screen-dock">
+              <FullScreenToggle
+                expanded={display}
+                label="Full-screen display"
+                onToggle={display ? closeDisplay : openDisplay}
+              />
+            </div>,
+            document.body
+          )
+        : null}
     </div>
   );
 }
