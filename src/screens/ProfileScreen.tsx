@@ -82,6 +82,15 @@ export function ProfileScreen() {
   const name = app.profile?.display_name || app.profile?.full_name || "Member";
   const email = auth.email;
 
+  /**
+   * A section leader's marking authority *is* their section, so moving
+   * themselves would widen it and the server refuses that self-move
+   * (`set_member_section()`, migration 20261201040000). Say so instead of
+   * offering a write that cannot succeed.
+   */
+  const sectionSetsScope =
+    app.can("attendance.mark_section") && !app.can("attendance.mark_present");
+
   const [pct, setPct] = useState<number | null>(null);
   const [trend, setTrend] = useState<MyAttendanceRow[]>([]);
   const [refusal, setRefusal] = useState<string | null>(null);
@@ -346,11 +355,17 @@ export function ProfileScreen() {
             <Row
               icon={<UserRound className="h-4 w-4" />}
               title={app.membership?.section?.name || "No section yet"}
-              subtitle="Where you sit in this program — change it or ask a director"
-              trailing={
-                <ChevronRight aria-hidden="true" className="h-4 w-4 text-[var(--cue-subtle)]" />
+              subtitle={
+                sectionSetsScope
+                  ? "Your section is what you can mark — ask a director to move you"
+                  : "Where you sit in this program — change it or ask a director"
               }
-              onClick={() => setSectionOpen(true)}
+              trailing={
+                sectionSetsScope ? undefined : (
+                  <ChevronRight aria-hidden="true" className="h-4 w-4 text-[var(--cue-subtle)]" />
+                )
+              }
+              onClick={sectionSetsScope ? undefined : () => setSectionOpen(true)}
             />
           </List>
         </section>

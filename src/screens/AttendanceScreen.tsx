@@ -82,6 +82,20 @@ export function AttendanceScreen() {
   const { toast } = useToast();
   const programId = app.program?.id ?? null;
 
+  /**
+   * Whose marks this person may write.
+   *
+   * A section leader marks their own section and nothing else: `sections` are
+   * per program, and the database refuses any other student
+   * (`can_mark_attendance_for()`, migration 20261201040000). The roll has to
+   * draw the same boundary, or it invites a mark the server will refuse. A
+   * program-wide marker — director, secretary, or a custom role deliberately
+   * granted `attendance.mark_present` — still sees the whole program.
+   */
+  const canMarkProgram = app.can("attendance.mark_present");
+  const scopedToSection = !canMarkProgram && app.can("attendance.mark_section");
+  const sectionScope = scopedToSection ? app.membership?.section ?? null : null;
+
   const [events, setEvents] = useState<EventRow[] | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -197,19 +211,20 @@ export function AttendanceScreen() {
   // --- derived -------------------------------------------------------------
   // Only people who are actually in the program take the roll — someone a
   // director removed must not sit in the denominator as "not marked" forever.
-  const students = useMemo(
-    () =>
-      (roster ?? [])
-        .filter((m) => m.active && !m.roles.includes("director"))
-        .sort((a, b) =>
-          a.section_name === b.section_name
-            ? (a.profile.display_name || a.profile.full_name).localeCompare(
-                b.profile.display_name || b.profile.full_name
-              )
-            : a.section_name.localeCompare(b.section_name)
-        ),
-    [roster]
-  );
+  const students = useMemo(() => {
+    const everyone = (roster ?? []).filter((m) => m.active && !m.roles.includes("director"));
+    // A section leader's roll is their own section; see `sectionScope` above.
+    const mine = scopedToSection
+      ? everyone.filter((m) => sectionScope !== null && m.section_id === sectionScope.id)
+      : everyone;
+    return mine.sort((a, b) =>
+      a.section_name === b.section_name
+        ? (a.profile.display_name || a.profile.full_name).localeCompare(
+            b.profile.display_name || b.profile.full_name
+          )
+        : a.section_name.localeCompare(b.section_name)
+    );
+  }, [roster, scopedToSection, sectionScope]);
 
   const byStudent = useMemo(() => {
     const map = new Map<string, AttendanceRow>();
@@ -492,9 +507,11 @@ export function AttendanceScreen() {
           />
         )}
 
-        {app.isSectionLeader && !app.isDirector && !app.isSecretary ? (
-          <Alert tone="info">
-            You can mark the students in your own section. Everyone else is read-only for you.
+        {scopedToSection ? (
+          <Alert tone={sectionScope ? "info" : "warn"}>
+            {sectionScope
+              ? `You can mark the ${sectionScope.name} section only. Every other section is read-only for you.`
+              : "You are not in a section yet, so there is nobody you can mark. Ask your director to put you in your section."}
           </Alert>
         ) : null}
 
@@ -587,6 +604,14 @@ export function AttendanceScreen() {
                   <Skeleton className="h-10 w-full" />
                   <Skeleton className="h-10 w-full" />
                   <Skeleton className="h-10 w-full" />
+                </div>
+              ) : scopedToSection && !sectionScope ? (
+                <div className="hairline-t">
+                  <EmptyState
+                    icon={<Users className="h-4 w-4" />}
+                    title="No section assigned"
+                    body="A section leader marks the students in their own section. Ask your director to add you to yours."
+                  />
                 </div>
               ) : students.length === 0 ? (
                 <div className="hairline-t">
