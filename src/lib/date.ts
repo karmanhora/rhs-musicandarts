@@ -63,6 +63,50 @@ export function fmtTime(iso: string | Date): string {
   });
 }
 
+/** "HH:MM" → minutes since midnight, or null when it is not a full time. */
+export function minutesOfDay(hhmm: string): number | null {
+  const match = /^(\d{2}):(\d{2})$/.exec(hhmm);
+  if (!match) return null;
+  const hours = Number(match[1]);
+  const minutes = Number(match[2]);
+  if (hours > 23 || minutes > 59) return null;
+  return hours * 60 + minutes;
+}
+
+/** "HH:MM" plus a whole number of minutes, kept inside the same day. */
+export function addMinutesToTime(hhmm: string, minutes: number): string {
+  const from = minutesOfDay(hhmm);
+  if (from === null) return hhmm;
+  const total = Math.max(0, Math.min(23 * 60 + 59, from + minutes));
+  const h = Math.floor(total / 60);
+  const m = total % 60;
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+}
+
+/** Whole minutes from one wall-clock time to another; null when either is bad. */
+export function minutesBetweenTimes(from: string, to: string): number | null {
+  const a = minutesOfDay(from);
+  const b = minutesOfDay(to);
+  if (a === null || b === null) return null;
+  return b - a;
+}
+
+/**
+ * Whole minutes between the event's call time and a check-in, measured from the
+ * start (6:45 → 7:10 is 25 minutes late). Null when either timestamp is
+ * unusable; never negative.
+ */
+export function lateByMinutes(
+  startIso: string,
+  checkedInAt: string | null
+): number | null {
+  if (!checkedInAt) return null;
+  const start = Date.parse(startIso);
+  const at = Date.parse(checkedInAt);
+  if (!Number.isFinite(start) || !Number.isFinite(at)) return null;
+  return Math.max(0, Math.floor((at - start) / 60_000));
+}
+
 export function fmtDateTime(iso: string, allDay = false): string {
   const d = new Date(iso);
   const date = d.toLocaleDateString("en-US", { month: "short", day: "numeric" });

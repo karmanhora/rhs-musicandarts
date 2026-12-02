@@ -23,6 +23,15 @@ const CHECKED_IN = {
   event_name: EVENT_NAME,
   checked_in_at: CHECKED_IN_AT,
   is_late: false,
+  minutes_late: 0,
+};
+
+const CHECKED_IN_LATE = {
+  ...CHECKED_IN,
+  message: "Checked in (late)",
+  checked_in_at: "2026-10-12T15:41:00.000Z",
+  is_late: true,
+  minutes_late: 41,
 };
 
 function json(route: Route, body: unknown, status = 200) {
@@ -66,6 +75,18 @@ async function mockRecordAttendance(
 
 test.describe("check-in confirmation", () => {
   test.setTimeout(300_000);
+
+  test("a late check-in says how many minutes late", async ({ page }) => {
+    await installMocks(page, true);
+    await mockPriorAttendance(page, []);
+    await mockRecordAttendance(page, CHECKED_IN_LATE);
+
+    await page.goto(`/checkin?token=${TOKEN}`);
+
+    await expect(page.getByText("You're checked in!")).toBeVisible({ timeout: 240_000 });
+    await expect(page.getByText("Late by 41 min")).toBeVisible();
+    await expect(page.getByText("Checked in at 8:41 AM")).toBeVisible();
+  });
 
   test("a new check-in plays the success mark once, after the server answers", async ({ page }) => {
     await installMocks(page, true);

@@ -511,6 +511,8 @@ export interface RpcResult {
   event_name?: string;
   checked_in_at?: string | null;
   is_late?: boolean;
+  /** `record_checkin_for_session`: whole minutes late from the event start. */
+  minutes_late?: number;
   enabled?: boolean;
   code?: string;
   percentage?: number;

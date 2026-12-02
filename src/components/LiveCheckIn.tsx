@@ -21,7 +21,14 @@ import { checkinWindow } from "../lib/checkin";
 import type { AttendanceRow, EventRow, RosterMember, RpcResult } from "../lib/types";
 import { usePrograms } from "../hooks/usePrograms";
 import { eventTypeChip, eventTypeLabel } from "../lib/constants";
-import { endOfDay, fmtTime, mmss, relativeDay, startOfDay } from "../lib/date";
+import {
+  endOfDay,
+  fmtTime,
+  lateByMinutes,
+  mmss,
+  relativeDay,
+  startOfDay,
+} from "../lib/date";
 import { FullScreenCheckIn } from "./FullScreenCheckIn";
 import { FullScreenToggle } from "./FullScreenToggle";
 
@@ -424,18 +431,27 @@ export function LiveCheckIn({ event, onExit }: { event: EventRow; onExit: () => 
             <Card className="p-0">
               <SectionTitle className="px-4 pt-4 pb-2">Just checked in</SectionTitle>
               <ul>
-                {recent.map((a) => (
-                  <li
-                    key={a.id}
-                    className="roster-arrive flex min-h-12 items-center justify-between gap-3 border-t border-[var(--cue-line)] px-4 py-2 text-sm"
-                  >
-                    <span className="truncate font-medium">{nameOf(a.student_id)}</span>
-                    <span className="type-meta shrink-0 tabular">
-                      {a.checked_in_at ? fmtTime(a.checked_in_at) : ""}
-                      {a.is_late ? " · late" : ""}
-                    </span>
-                  </li>
-                ))}
+                {recent.map((a) => {
+                  const minutesLate = a.is_late
+                    ? lateByMinutes(event.date, a.checked_in_at)
+                    : null;
+                  return (
+                    <li
+                      key={a.id}
+                      className="roster-arrive flex min-h-12 items-center justify-between gap-3 border-t border-[var(--cue-line)] px-4 py-2 text-sm"
+                    >
+                      <span className="truncate font-medium">{nameOf(a.student_id)}</span>
+                      <span className="type-meta shrink-0 tabular">
+                        {a.checked_in_at ? fmtTime(a.checked_in_at) : ""}
+                        {a.is_late
+                          ? minutesLate !== null
+                            ? ` · late by ${minutesLate} min`
+                            : " · late"
+                          : ""}
+                      </span>
+                    </li>
+                  );
+                })}
               </ul>
             </Card>
           ) : null}

@@ -41,6 +41,8 @@ export function CheckInConfirmation({
   outcome: RpcResult;
 }) {
   const late = Boolean(outcome.is_late);
+  const minutesLate =
+    typeof outcome.minutes_late === "number" ? outcome.minutes_late : null;
   const time = outcome.checked_in_at ? fmtTime(outcome.checked_in_at) : null;
   const title =
     kind === "new"
@@ -97,7 +99,9 @@ export function CheckInConfirmation({
             <p className="type-heading flex flex-wrap items-center justify-center gap-2">
               <span className="min-w-0">{outcome.event_name}</span>
               {late ? (
-                <Badge className="bg-[var(--cue-late-bg)] text-[var(--cue-late)]">Late</Badge>
+                <Badge className="bg-[var(--cue-late-bg)] text-[var(--cue-late)]">
+                  {minutesLate !== null ? `Late by ${minutesLate} min` : "Late"}
+                </Badge>
               ) : null}
             </p>
           ) : null}

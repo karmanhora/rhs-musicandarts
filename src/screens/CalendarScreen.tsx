@@ -65,6 +65,7 @@ import {
   eventTypeLabel,
 } from "../lib/constants";
 import {
+  addMinutesToTime,
   addMonths,
   endOfDay,
   fmtDate,
@@ -72,6 +73,7 @@ import {
   fmtTime,
   googleCalendarUrl,
   isSameDay,
+  minutesBetweenTimes,
   monthMatrix,
   relativeDay,
   startOfDay,
@@ -129,7 +131,9 @@ interface FormState {
   description: string;
   checkin_mode: CheckinMode;
   attendance_requirement: AttendanceRequirement;
-  late_minutes: string;
+  lateTime: string;
+  /** UI-only: once someone chooses a late time by hand, stop moving it with the start. */
+  lateTouched: boolean;
   /** UI-only: once someone chooses a mode by hand, stop deriving it from type. */
   modeTouched: boolean;
   requirementTouched: boolean;
@@ -149,7 +153,8 @@ function newForm(day: Date): FormState {
     description: "",
     checkin_mode: mode,
     attendance_requirement: defaultAttendanceRequirement(mode),
-    late_minutes: "0",
+    lateTime: addMinutesToTime("16:00", 15),
+    lateTouched: false,
     modeTouched: false,
     requirementTouched: false,
   };
@@ -168,7 +173,8 @@ function formFromEvent(e: EventRow): FormState {
     description: e.description,
     checkin_mode: e.checkin_mode,
     attendance_requirement: e.attendance_requirement,
-    late_minutes: String(e.late_minutes),
+    lateTime: addMinutesToTime(timeKey(e.date), e.late_minutes),
+    lateTouched: true,
     modeTouched: true,
     requirementTouched: true,
   };
@@ -313,6 +319,25 @@ export function CalendarScreen() {
       );
       return;
     }
+
+    let lateMinutes = 0;
+    if (!form.all_day) {
+      if (!form.lateTime) {
+        setFormError("Pick the time late marking starts.");
+        return;
+      }
+      const minutes = minutesBetweenTimes(form.time, form.lateTime);
+      if (minutes === null) {
+        setFormError("Pick the time late marking starts.");
+        return;
+      }
+      if (minutes < 0) {
+        setFormError("Late marking can't start before the event starts.");
+        return;
+      }
+      lateMinutes = minutes;
+    }
+
     const draft: EventDraft = {
       name: form.name.trim(),
       event_type: form.event_type,
@@ -324,7 +349,7 @@ export function CalendarScreen() {
       description: form.description.trim(),
       checkin_mode: form.checkin_mode,
       attendance_requirement: form.attendance_requirement,
-      late_minutes: Number(form.late_minutes) || 0,
+      late_minutes: lateMinutes,
     };
 
     setSaving(true);
@@ -998,7 +1023,21 @@ export function CalendarScreen() {
                   <Input
                     type="time"
                     value={form.time}
-                    onChange={(e) => setForm({ ...form, time: e.target.value })}
+                    onChange={(e) => {
+                      const time = e.target.value;
+                      setForm((f) =>
+                        f
+                          ? {
+                              ...f,
+                              time,
+                              lateTime:
+                                f.lateTouched || !time
+                                  ? f.lateTime
+                                  : addMinutesToTime(time, 15),
+                            }
+                          : f
+                      );
+                    }}
                   />
                 </Field>
               )}
@@ -1080,18 +1119,20 @@ export function CalendarScreen() {
               />
             </Field>
 
-            <Field
-              label="Counts as late after"
-              hint="Minutes past the start time. 0 turns late marking off."
-            >
-              <Input
-                type="number"
-                min={0}
-                inputMode="numeric"
-                value={form.late_minutes}
-                onChange={(e) => setForm({ ...form, late_minutes: e.target.value })}
-              />
-            </Field>
+            {form.all_day ? null : (
+              <Field
+                label="Counts as late after"
+                hint="Students are present before this time and late after it. It has to be at or after the start."
+              >
+                <Input
+                  type="time"
+                  value={form.lateTime}
+                  onChange={(e) =>
+                    setForm({ ...form, lateTime: e.target.value, lateTouched: true })
+                  }
+                />
+              </Field>
+            )}
 
             {form.attendance_requirement === "required" && form.checkin_mode === "qr" ? (
               <Alert tone="info">
