@@ -55,13 +55,14 @@ node scripts/brand/render-icons.mjs
 npm run build && ls -la dist/logo.svg dist/*.png
 ```
 
-[`scripts/brand/render-icons.mjs`](../scripts/brand/render-icons.mjs) renders with a
-headless Chrome or Edge (it finds the usual install paths, or set `CHROME_PATH`),
-so there is no npm dependency — no `sharp`, no `resvg`, no ImageMagick. It lays
-every target out in a 512×512 viewport and scales it down with
-`--force-device-scale-factor`, because headless Chrome silently *clamps* small
-`--window-size` values and would otherwise screenshot the wrong region of the
-page.
+[`scripts/brand/render-icons.mjs`](../scripts/brand/render-icons.mjs) renders through
+the Playwright test harness that is already a dev dependency, launching the
+system Chrome or Edge (it finds the usual install paths, or set `CHROME_PATH`).
+There is no image-rasterizer dependency — no `sharp`, no `resvg`, no ImageMagick.
+It gives every target the exact viewport and screenshots that page, because a
+command-line `--screenshot` at 180 px silently renders at 500 px and crops a
+transparent gutter into the icon. The opaque targets are also asserted to have
+no PNG alpha channel.
 
 The script fails loudly rather than shipping a wrong icon. It asserts that every
 PNG really is the size it asked for (decoding the IHDR header), and that the
