@@ -697,3 +697,56 @@ test("a section leader can mark and unmark anyone in their own section", async (
     memberships[0].roles = originalRoles;
   }
 });
+
+/**
+ * A section leader with no section has no students they may act on. Both staff
+ * screens must say so before they show an empty roll or roster, rather than
+ * leaving the leader to infer it from an empty list.
+ */
+test("a section leader without a section is warned on the roll and roster", async ({ page }) => {
+  const band = memberships[0];
+  const originalRoles = band.roles;
+  const originalSectionId = band.section_id;
+  const originalSection = band.section;
+  band.roles = ["student", "section_leader"];
+  band.section_id = null;
+  band.section = null;
+  try {
+    await installMocks(page, true);
+    await serveEvents(page);
+    await serveRoster(page);
+    await servePermissions(page, [
+      "profile.view_self",
+      "profile.edit_self",
+      "events.view_program",
+      "roster.view_program",
+      "attendance.view_self",
+      "attendance.view_section",
+      "attendance.mark_section",
+      "attendance.edit_records",
+      "attendance.view_staff_notes",
+      "attendance.manage_checkin_sessions",
+      "absence.request_self",
+    ]);
+
+    await page.goto("/attendance", { waitUntil: "domcontentloaded" });
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible({ timeout: 45_000 });
+    await expect(page.getByText("No section assigned.", { exact: true })).toBeVisible();
+    await expect(
+      page.getByText(/You can't mark anyone until a director adds you to your section/)
+    ).toBeVisible();
+
+    await page.goto("/roster", { waitUntil: "domcontentloaded" });
+    await expect(page.getByRole("heading", { name: "Roster" })).toBeVisible({
+      timeout: 45_000,
+    });
+    await expect(page.getByText("No section assigned.", { exact: true })).toBeVisible();
+    await expect(
+      page.getByText(/You can't see or mark anyone until a director adds you to your section/)
+    ).toBeVisible();
+  } finally {
+    band.roles = originalRoles;
+    band.section_id = originalSectionId;
+    band.section = originalSection;
+  }
+});

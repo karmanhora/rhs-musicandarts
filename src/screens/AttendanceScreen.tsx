@@ -509,9 +509,14 @@ export function AttendanceScreen() {
 
         {scopedToSection ? (
           <Alert tone={sectionScope ? "info" : "warn"}>
-            {sectionScope
-              ? `You can mark the ${sectionScope.name} section only. Every other section is read-only for you.`
-              : "You are not in a section yet, so there is nobody you can mark. Ask your director to put you in your section."}
+            {sectionScope ? (
+              `You can mark the ${sectionScope.name} section only. Every other section is read-only for you.`
+            ) : (
+              <>
+                <strong>No section assigned.</strong> You can't mark anyone until a director adds
+                you to your section. Ask a director to assign one.
+              </>
+            )}
           </Alert>
         ) : null}
 

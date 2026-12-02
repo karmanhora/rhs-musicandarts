@@ -376,10 +376,15 @@ export function RosterScreen() {
 
         {/* --- filters --- */}
         {sectionScoped ? (
-          <Alert tone="info">
-            {mySectionName
-              ? `You can see the ${mySectionName} section only. The rest of the program's roster is hidden.`
-              : "You are not in a section yet, so there is no roster for you to see. Ask your director to add you to your section."}
+          <Alert tone={mySectionName ? "info" : "warn"}>
+            {mySectionName ? (
+              `You can see the ${mySectionName} section only. The rest of the program's roster is hidden.`
+            ) : (
+              <>
+                <strong>No section assigned.</strong> You can't see or mark anyone until a director
+                adds you to your section. Ask a director to assign one.
+              </>
+            )}
           </Alert>
         ) : null}
 
@@ -434,11 +439,19 @@ export function RosterScreen() {
           <div className="cue-card rounded-[var(--radius-panel)]">
             <EmptyState
               icon={<Users className="h-4 w-4" />}
-              title={sectionScoped ? "Nobody in your section yet" : "The roster is empty"}
+              title={
+                sectionScoped && !mySectionName
+                  ? "No section assigned"
+                  : sectionScoped
+                    ? "Nobody in your section yet"
+                    : "The roster is empty"
+              }
               body={
-                sectionScoped
-                  ? "Students appear here once they are placed in your section. Ask your director to add them."
-                  : app.isDirector
+                sectionScoped && !mySectionName
+                  ? "Ask a director to add you to a section. The roster and the roll appear once they do."
+                  : sectionScoped
+                    ? "Students appear here once they are placed in your section. Ask your director to add them."
+                    : app.isDirector
                     ? "Share the join code — students appear here as soon as they use it. Or invite them by email and they are added when they accept."
                     : "Nobody has been added to this program yet."
               }
