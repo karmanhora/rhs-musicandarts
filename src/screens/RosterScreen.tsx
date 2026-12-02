@@ -137,6 +137,8 @@ export function RosterScreen() {
   const sectionScoped =
     app.can("attendance.mark_section") && !app.can("attendance.view_program");
   const mySectionName = app.membership?.section?.name ?? null;
+  /** Move people between existing sections; adding/removing sections stays director-only. */
+  const canAssignSections = app.can("roster.assign_sections");
 
   const load = useCallback(async () => {
     if (!programId) return;
@@ -732,10 +734,9 @@ export function RosterScreen() {
               </div>
             ) : null}
 
-            {app.isDirector ? (
-              <>
-                <div>
-                  <SectionTitle className="mb-2">Section</SectionTitle>
+            {canAssignSections ? (
+              <div>
+                <SectionTitle className="mb-2">Section</SectionTitle>
                   <List>
                     {app.sections.map((s) => (
                       <Row
@@ -775,8 +776,10 @@ export function RosterScreen() {
                     />
                   </List>
                 </div>
+            ) : null}
 
-                <div className="space-y-2">
+            {app.isDirector ? (
+              <div className="space-y-2">
                   {member.active ? (
                     <Button
                       block
@@ -802,12 +805,14 @@ export function RosterScreen() {
                     can put them back.
                   </p>
                 </div>
-              </>
-            ) : (
+            ) : null}
+
+            {!canAssignSections && !app.isDirector ? (
               <Alert tone="info">
-                Only a director can change someone&rsquo;s section or remove them from the roster.
+                Only a director or secretary can change someone&rsquo;s section. Only a director can
+                remove them from the roster.
               </Alert>
-            )}
+            ) : null}
           </div>
         ) : null}
       </Sheet>

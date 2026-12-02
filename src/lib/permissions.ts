@@ -20,6 +20,7 @@ export type PermissionCode =
   | "profile.edit_self"
   | "profile.manage_users"
   | "roster.view_program"
+  | "roster.assign_sections"
   | "attendance.view_self"
   | "attendance.view_section"
   | "attendance.view_program"
@@ -102,6 +103,7 @@ export const PERMISSIONS: PermissionMeta[] = [
   { code: "profile.manage_users", label: "Manage user profiles", description: "Correct another member's profile details.", category: "profile", scope: "program", delegable: false },
 
   { code: "roster.view_program", label: "View the roster", description: "See the members of this program and their sections.", category: "roster", scope: "program", delegable: true },
+  { code: "roster.assign_sections", label: "Assign sections", description: "Move members into and out of the program's sections.", category: "roster", scope: "program", delegable: true },
 
   { code: "attendance.view_self", label: "View own attendance", description: "See your own attendance record and percentage.", category: "attendance", scope: "self", delegable: true },
   { code: "attendance.view_section", label: "View section attendance", description: "See attendance for the members of your own section.", category: "attendance", scope: "section", delegable: true },
@@ -186,6 +188,7 @@ export const ROLE_PERMISSION_FALLBACK: Record<Role, PermissionCode[]> = {
     "profile.edit_self",
     "events.view_program",
     "roster.view_program",
+    "roster.assign_sections",
     "attendance.view_self",
     "attendance.view_program",
     "attendance.mark_present",
@@ -202,6 +205,7 @@ export const ROLE_PERMISSION_FALLBACK: Record<Role, PermissionCode[]> = {
     "profile.manage_users",
     "events.view_program",
     "roster.view_program",
+    "roster.assign_sections",
     "attendance.view_self",
     "attendance.view_program",
     "attendance.mark_present",

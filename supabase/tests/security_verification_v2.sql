@@ -566,6 +566,8 @@ do $$
 declare
   v jsonb;
   v_band uuid;
+  v_violin uuid;
+  v_trumpet uuid;
 begin
   perform set_config('request.jwt.claims',
     '{"sub":"auth-tst-02","role":"authenticated"}', true);
@@ -597,6 +599,19 @@ begin
       where event_id = 'eeeeeeee-0000-4000-8000-000000000009'
         and student_id = 'ffffffff-0000-4000-8000-000000000005') = 0,
     'S2b an absent mark by a secretary deletes the row');
+
+  -- S2d: the secretary can assign an existing section, then put the student back
+  -- so the section-leader checks later still see the Trumpet roster they expect.
+  select id into v_violin from public.sections where ensemble_id = v_band and name = 'Violin';
+  select id into v_trumpet from public.sections where ensemble_id = v_band and name = 'Trumpet';
+  v := public.set_member_section(v_band, 'ffffffff-0000-4000-8000-000000000006', v_violin);
+  perform public.t_assert(v->>'ok' = 'true', 'S2d secretary can assign a section');
+  perform public.t_assert(
+    (select section_id from public.memberships
+      where user_id = 'ffffffff-0000-4000-8000-000000000006' and ensemble_id = v_band) = v_violin,
+    'S2d the assigned section was saved');
+  v := public.set_member_section(v_band, 'ffffffff-0000-4000-8000-000000000006', v_trumpet);
+  perform public.t_assert(v->>'ok' = 'true', 'S2d secretary can move the student back');
 
   -- S3: secretary reads all attendance rows.
   perform public.t_assert(

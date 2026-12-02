@@ -67,7 +67,8 @@ import { usePrograms } from "../hooks/usePrograms";
 /** Plain-English consequences, so a sensitive grant is never a surprise. */
 const IMPACT: [string, string][] = [
   ["attendance.view_analytics", "Can see program attendance analytics and trends"],
-  ["attendance.manage_roster", "Can add, pause and reactivate members, and move sections"],
+  ["roster.assign_sections", "Can move members into and out of sections"],
+  ["attendance.manage_roster", "Can add, pause and reactivate members"],
   ["attendance.mark_present", "Can mark attendance for any member"],
   ["attendance.mark_section", "Can mark attendance for their own section only"],
   ["attendance.edit_records", "Can correct or excuse attendance records"],
