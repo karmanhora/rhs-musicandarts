@@ -5,7 +5,7 @@ on an unsupported browser sees instead of the app. The `browserslist` field in
 `package.json` is the build target; this file is the honest statement of what
 each feature *needs*, which is sometimes newer than that list.
 
-Measured against the production bundle (`npm run build`), 2026-10-12.
+Measured against the production bundle (`npm run build`), 2026-12-02.
 
 ## The support floor
 
@@ -25,15 +25,17 @@ Counted in `dist/assets/index-*.css` after a production build:
 
 | Feature | Uses | Oldest engine that parses it | If it is missing |
 | --- | --- | --- | --- |
-| `@property` | 48 | Chrome/Edge 85, Safari 16.4, Firefox 128 | Tokens still resolve; **transitions on them snap** instead of animating. Nothing breaks. |
-| `color-mix()` | 35 | Chrome 111, Safari 16.2, Firefox 113 | `--cue-stage`'s wash and the leaf/gold tints lose their colour and a few surfaces go **flat or transparent**. This is the real floor: it is why Safari 15.4 is listed as the *build* target but 16.2 is the true styling minimum. |
+| `@property` | 57 | Chrome/Edge 85, Safari 16.4, Firefox 128 | Tokens still resolve; **transitions on them snap** instead of animating. Nothing breaks. |
+| `color-mix()` | 49 | Chrome 111, Safari 16.2, Firefox 113 | `--cue-stage`'s wash and the leaf/gold tints lose their colour and a few surfaces go **flat or transparent**. This is the real floor: it is why Safari 15.4 is listed as the *build* target but 16.2 is the true styling minimum. |
 | `@layer` | 5 | Chrome 99, Safari 15.4, Firefox 97 | Cascade order is lost, so utility and base rules collide. The whole layout is affected. |
-| `dvh` | 8 | Chrome 108, Safari 15.4, Firefox 101 | `height: 100vh` from the line before it applies instead. On iOS the bottom bar overlaps the last row. Minor. |
+| `dvh` | 9 | Chrome 108, Safari 15.4, Firefox 101 | `height: 100vh` from the line before it applies instead. On iOS the bottom bar overlaps the last row. Minor. |
 | `:is()` | 2 | Chrome 88, Safari 14, Firefox 78 | Two selectors drop out. Cosmetic. |
-| `backdrop-filter` | 2 | Chrome 76, Safari 9, Firefox 103 | The sheet scrim is a flat `rgb(0 0 0 / 50%)` instead. Cosmetic. |
+| `backdrop-filter` | 5 | Chrome 76, Safari 9, Firefox 103 | The sheet scrim is a flat `rgb(0 0 0 / 50%)` instead. Cosmetic. |
 | view transitions | 5 | Chrome 111, Safari 18, Firefox — | Route and tab changes are **instant**. This is the designed fallback: `docs/MOTION.md` says these are enhancements, and `viewTransition` on a `NavLink` is ignored when unsupported. |
-| `text-wrap: balance` | 1 | Chrome 114, Safari 17.5 | The landing headline breaks where it always would. Cosmetic. |
-| `oklch`, `:has()`, `@container`, `aspect-ratio`, `svh` | 0 | — | Not used. Do not add them without updating this table. |
+| `text-wrap: balance` | 4 | Chrome 114, Safari 17.5 | The landing headline breaks where it always would. Cosmetic. |
+| `aspect-ratio` | 1 | Chrome 88, Safari 15, Firefox 89 | The QR scanner's square frame falls back to its content height below Safari 15, which is already under the support floor. |
+| `@container` | 1 | Chrome 105, Safari 16, Firefox 110 | One Tailwind utility (`.@container`) emitted into the bundle; no markup uses it, so older engines never take that path. |
+| `oklch`, `:has()`, `svh` | 0 | — | Not used. Do not add them without updating this table. |
 
 ## What the shipped JavaScript requires
 

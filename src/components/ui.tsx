@@ -618,7 +618,7 @@ export function MetricStrip({
  * (docs/QA_REPORT.md QA-03).
  */
 const CONTROL_CLASS =
-  "min-h-11 w-full rounded-[var(--radius-control)] border border-[var(--cue-line-strong)] bg-[var(--cue-panel)] px-3 py-2.5 text-base text-[var(--cue-ink)] " +
+  "min-h-11 min-w-0 w-full max-w-full rounded-[var(--radius-control)] border border-[var(--cue-line-strong)] bg-[var(--cue-panel)] px-3 py-2.5 text-base text-[var(--cue-ink)] " +
   "placeholder:text-[var(--cue-subtle)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--cue-focus)]";
 
 export function Field({
@@ -654,7 +654,7 @@ export function Field({
   });
 
   return (
-    <div className={cn("block", className)}>
+    <div className={cn("block min-w-0", className)}>
       {label ? (
         <div className="mb-1.5 flex items-center justify-between gap-3 text-[0.8125rem] font-semibold text-[var(--cue-ink)]">
           <label htmlFor={controlId} className="block">
@@ -1087,6 +1087,36 @@ export function useToast(): { toast: ToastApi } {
 const FOCUSABLE =
   'a[href],button:not([disabled]),textarea,input,select,[tabindex]:not([tabindex="-1"])';
 
+/**
+ * The last control that actually held focus.
+ *
+ * WebKit blurs a `<button>` when it is clicked (Safari leaves focus where it
+ * was), so a sheet that reads `document.activeElement` on open can find `<body>`
+ * and have nothing to restore on close. `focusin` still records the opener, so
+ * a pointer click and the keyboard path restore to the same control.
+ */
+let lastFocusedControl: HTMLElement | null = null;
+let lastPointerControl: HTMLElement | null = null;
+if (typeof document !== "undefined") {
+  document.addEventListener(
+    "focusin",
+    (event) => {
+      if (event.target instanceof HTMLElement) lastFocusedControl = event.target;
+    },
+    true
+  );
+  // The control a pointer press landed on, before WebKit can blur it.
+  document.addEventListener(
+    "pointerdown",
+    (event) => {
+      const target = event.target;
+      lastPointerControl =
+        target instanceof Element ? target.closest<HTMLElement>(FOCUSABLE) : null;
+    },
+    true
+  );
+}
+
 export function Sheet({
   open,
   onClose,
@@ -1125,7 +1155,10 @@ export function Sheet({
 
   useEffect(() => {
     if (!open) return;
-    const previouslyFocused = document.activeElement as HTMLElement | null;
+    const active = document.activeElement as HTMLElement | null;
+    const previouslyFocused =
+      (lastPointerControl?.isConnected ? lastPointerControl : null) ??
+      (active && active !== document.body && active.isConnected ? active : lastFocusedControl);
     const { overflow } = document.body.style;
     document.body.style.overflow = "hidden";
 
@@ -1153,9 +1186,10 @@ export function Sheet({
 
     document.addEventListener("keydown", onKeyDown);
     const t = window.setTimeout(() => {
-      const target = panel.current?.querySelector<HTMLElement>(
-        "[data-autofocus],input,select,textarea,button"
-      );
+      const target = Array.from(
+        panel.current?.querySelectorAll<HTMLElement>("[data-autofocus],input,select,textarea,button") ??
+          []
+      ).find((node) => node.offsetParent !== null && !node.hasAttribute("disabled"));
       target?.focus();
     }, 30);
 
@@ -1163,7 +1197,15 @@ export function Sheet({
       document.removeEventListener("keydown", onKeyDown);
       window.clearTimeout(t);
       document.body.style.overflow = overflow;
-      previouslyFocused?.focus?.();
+      // WebKit moves focus to <body> while the dialog leaves the DOM, which
+      // would undo a synchronous restore. Wait until that removal has landed,
+      // and only take focus back if nothing else has claimed it — so closing a
+      // sheet never steals focus from a control the person moved on to.
+      window.setTimeout(() => {
+        if (!previouslyFocused?.isConnected) return;
+        const active = document.activeElement;
+        if (active === null || active === document.body) previouslyFocused.focus();
+      }, 0);
     };
   }, [open]);
 

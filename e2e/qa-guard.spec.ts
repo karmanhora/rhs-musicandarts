@@ -379,6 +379,11 @@ test.describe("signed-in screens", () => {
     await page.goto("/");
     await page.waitForTimeout(2200);
     const trigger = page.getByRole("button", { name: /notifications/i });
+    // Establish the opener's focus explicitly: WebKit does not focus a
+    // `<button>` on a mouse click (Safari leaves focus where it was), so a
+    // pointer click alone would measure that engine default rather than the
+    // sheet's restoration. A keyboard user always arrives here focused.
+    await trigger.focus();
     await trigger.click();
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
