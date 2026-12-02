@@ -459,6 +459,16 @@ a migration that could not be applied at all (`021` renamed an input parameter o
 [`AUTH_MIGRATION.md`](AUTH_MIGRATION.md) §9). A stub schema that lacks the function
 being replaced cannot reproduce that class of failure.
 
+A third difference is migration **history**, not schema. Supabase's GitHub app can
+record the apply time (or the migration name) as a migration's `version` instead
+of the version in its filename. When `supabase db push` or the Supabase Preview
+check reports "Remote migration versions not found in local migrations directory",
+compare `supabase_migrations.schema_migrations.version` with the filenames in
+`supabase/migrations/` and repair the history row to the filename version, then
+re-run the check. Do not rename the local migration or edit an applied migration
+to fit: the schema is already applied, and the local filenames and their order are
+canonical.
+
 Two more hosted-only differences were only found by rehearsing 029+030 against
 the real project (`06_apply_migrations.sh --dry-run` rolls everything back, and
 so does a `begin; … rollback;` built by hand). Both are worth knowing before the
