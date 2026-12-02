@@ -650,6 +650,23 @@ begin
     'ffffffff-0000-4000-8000-000000000005', 'present', '', '');
   perform public.t_assert(v->>'ok' = 'true', 'L2 section leader can mark own section');
 
+  -- L2b: and can take that mark back — an absent mark deletes the row.
+  v := public.override_attendance(
+    'eeeeeeee-0000-4000-8000-000000000002',
+    'ffffffff-0000-4000-8000-000000000005', 'absent', '', '');
+  perform public.t_assert(v->>'ok' = 'true', 'L2b section leader can unmark own section');
+  perform public.t_assert(
+    (select count(*) from public.attendance_records
+      where event_id = 'eeeeeeee-0000-4000-8000-000000000002'
+        and student_id = 'ffffffff-0000-4000-8000-000000000005') = 0,
+    'L2b an absent mark by a section leader deletes the row');
+
+  -- L2c: put the mark back, so the read checks below still have a row.
+  v := public.override_attendance(
+    'eeeeeeee-0000-4000-8000-000000000002',
+    'ffffffff-0000-4000-8000-000000000005', 'present', '', '');
+  perform public.t_assert(v->>'ok' = 'true', 'L2c section leader can mark own section again');
+
   -- L3: reads staff notes only for their own section.
   perform public.t_assert(
     (select count(*) from public.attendance_staff_notes where staff_note = 'TST-NOTE') = 1,

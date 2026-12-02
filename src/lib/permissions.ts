@@ -176,6 +176,7 @@ export const ROLE_PERMISSION_FALLBACK: Record<Role, PermissionCode[]> = {
     "attendance.view_self",
     "attendance.view_section",
     "attendance.mark_section",
+    "attendance.edit_records",
     "attendance.view_staff_notes",
     "attendance.manage_checkin_sessions",
     "absence.request_self",

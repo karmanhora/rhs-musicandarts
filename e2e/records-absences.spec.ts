@@ -592,3 +592,108 @@ test("a secretary can mark any student and take the mark back", async ({ page })
     memberships[0].roles = originalRoles;
   }
 });
+
+/**
+ * The same pair for a section leader, whose authority is one section rather
+ * than the whole program. The roll must list only their section, and both the
+ * one-tap mark and the Absent clear must land for somebody in it.
+ */
+test("a section leader can mark and unmark anyone in their own section", async ({ page }) => {
+  const originalRoles = memberships[0].roles;
+  memberships[0].roles = ["student", "section_leader"];
+  try {
+    await installMocks(page, true);
+    await serveEvents(page);
+    await serveRoster(page);
+    await servePermissions(page, [
+      "profile.view_self",
+      "profile.edit_self",
+      "events.view_program",
+      "roster.view_program",
+      "attendance.view_self",
+      "attendance.view_section",
+      "attendance.mark_section",
+      "attendance.edit_records",
+      "attendance.view_staff_notes",
+      "attendance.manage_checkin_sessions",
+      "absence.request_self",
+    ]);
+
+    const marks: Record<string, unknown>[] = [];
+    await page.route(/\/rest\/v1\/attendance_records(\?.*)?$/, (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        headers: {
+          "access-control-allow-origin": "*",
+          "content-range": `0-${Math.max(marks.length - 1, 0)}/${marks.length}`,
+        },
+        body: JSON.stringify(marks),
+      })
+    );
+    await page.route(/\/rest\/v1\/rpc\/override_attendance_with_reason$/, async (route) => {
+      const body = route.request().postDataJSON() as {
+        p_student_id: string;
+        p_status: string;
+      };
+      const at = marks.findIndex((m) => m.student_id === body.p_student_id);
+      if (body.p_status === "absent") {
+        if (at >= 0) marks.splice(at, 1);
+      } else {
+        const row = {
+          id: `cccccccc-cccc-4ccc-8ccc-00000000000${marks.length}`,
+          event_id: HISTORY_EVENT,
+          student_id: body.p_student_id,
+          attended: body.p_status === "present" || body.p_status === "late",
+          checked_in_at: null,
+          status: body.p_status,
+          excuse_reason: "",
+          is_late: body.p_status === "late",
+          marked_by: PROFILE_ID,
+        };
+        if (at >= 0) marks[at] = row;
+        else marks.push(row);
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        headers: { "access-control-allow-origin": "*" },
+        body: JSON.stringify({ ok: true }),
+      });
+    });
+
+    await page.goto("/attendance", { waitUntil: "domcontentloaded" });
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible({ timeout: 45_000 });
+    await expect(page.getByText(/You can mark the Woodwinds section only/)).toBeVisible();
+
+    // The fixture leader is in Woodwinds, so Priya is the only visible student.
+    const rows = page.locator("table tbody tr");
+    await expect(rows).toHaveCount(1);
+    await expect(rows.first()).toContainText("Priya Raghunathan-Villanueva");
+    await expect(page.locator("table tbody")).not.toContainText("Devon Okafor");
+    await expect(page.locator("table tbody")).not.toContainText("Marcus Ellery");
+
+    const priya = rows.filter({ hasText: "Priya Raghunathan-Villanueva" });
+    await priya.getByRole("button", { name: "Present", exact: true }).click();
+    await expect(
+      priya.getByRole("button", {
+        name: /Change Priya Raghunathan-Villanueva's mark — currently Present/,
+      })
+    ).toBeVisible();
+
+    await priya
+      .getByRole("button", {
+        name: /Change Priya Raghunathan-Villanueva's mark — currently Present/,
+      })
+      .click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole("tab", { name: "Absent" }).click();
+    await dialog.getByRole("button", { name: "Save mark" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(priya.getByRole("button", { name: "Present", exact: true })).toBeVisible();
+    await expect(priya.getByRole("button", { name: /currently/ })).toHaveCount(0);
+  } finally {
+    memberships[0].roles = originalRoles;
+  }
+});
