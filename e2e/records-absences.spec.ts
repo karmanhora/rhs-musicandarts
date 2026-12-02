@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import { readFile } from "node:fs/promises";
-import { installMocks, PROFILE_ID } from "./support/mocks.mjs";
+import { installMocks, memberships, PROFILE_ID } from "./support/mocks.mjs";
 import { OVERFLOW_PROBE } from "./support/probes.mjs";
 
 /**
@@ -199,6 +199,33 @@ test("a director reads the attendance change history", async ({ page }) => {
     history.locator("span.inline-flex").getByText("No record").first()
   ).toBeVisible();
   await expect(history.getByText(/Bulk action/)).toBeVisible();
+});
+
+test("history filter controls stay inside their card at 390px", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  await open(page, "/records");
+
+  const card = page
+    .locator('section[aria-label="Attendance change history"] .cue-card')
+    .first();
+  const outside = await card.evaluate((el) => {
+    const bounds = el.getBoundingClientRect();
+    return Array.from(el.querySelectorAll("input, select")).flatMap((control) => {
+      const rect = control.getBoundingClientRect();
+      if (rect.left >= bounds.left - 1 && rect.right <= bounds.right + 1) return [];
+      return [
+        {
+          control: control.getAttribute("aria-label") ?? control.tagName,
+          left: Math.round(rect.left),
+          right: Math.round(rect.right),
+          cardLeft: Math.round(bounds.left),
+          cardRight: Math.round(bounds.right),
+        },
+      ];
+    });
+  });
+
+  expect(outside, JSON.stringify(outside)).toEqual([]);
 });
 
 test("history filters are sent to the server, not applied in the browser", async ({
@@ -464,4 +491,104 @@ test("the roll puts students with no mark first, and re-sorts after a mark", asy
   await expect(rows.nth(2)).toContainText("Devon Okafor");
   // Nobody is dropped by being marked.
   await expect(rows).toHaveCount(3);
+});
+
+/**
+ * A secretary is program-wide, not section-scoped: the roll offers every
+ * student regardless of section, and "Absent" takes a mark back by deleting
+ * the record. Both halves are checked here because a section-scoping mistake
+ * would only show up on the unmark path after a mark had already succeeded.
+ */
+test("a secretary can mark any student and take the mark back", async ({ page }) => {
+  const originalRoles = memberships[0].roles;
+  memberships[0].roles = ["student", "secretary"];
+  try {
+    await installMocks(page, true);
+    await serveEvents(page);
+    await serveRoster(page);
+    await servePermissions(page, [
+      "profile.view_self",
+      "profile.edit_self",
+      "events.view_program",
+      "roster.view_program",
+      "attendance.view_self",
+      "attendance.view_program",
+      "attendance.mark_present",
+      "attendance.edit_records",
+      "attendance.view_staff_notes",
+      "attendance.manage_checkin_sessions",
+      "attendance.manage_events",
+      "calendar.view_sources",
+      "absence.request_self",
+    ]);
+
+    const marks: Record<string, unknown>[] = [];
+    await page.route(/\/rest\/v1\/attendance_records(\?.*)?$/, (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        headers: {
+          "access-control-allow-origin": "*",
+          "content-range": `0-${Math.max(marks.length - 1, 0)}/${marks.length}`,
+        },
+        body: JSON.stringify(marks),
+      })
+    );
+    await page.route(/\/rest\/v1\/rpc\/override_attendance_with_reason$/, async (route) => {
+      const body = route.request().postDataJSON() as {
+        p_student_id: string;
+        p_status: string;
+      };
+      const at = marks.findIndex((m) => m.student_id === body.p_student_id);
+      if (body.p_status === "absent") {
+        if (at >= 0) marks.splice(at, 1);
+      } else {
+        const row = {
+          id: `cccccccc-cccc-4ccc-8ccc-00000000000${marks.length}`,
+          event_id: HISTORY_EVENT,
+          student_id: body.p_student_id,
+          attended: body.p_status === "present" || body.p_status === "late",
+          checked_in_at: null,
+          status: body.p_status,
+          excuse_reason: "",
+          is_late: body.p_status === "late",
+          marked_by: PROFILE_ID,
+        };
+        if (at >= 0) marks[at] = row;
+        else marks.push(row);
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        headers: { "access-control-allow-origin": "*" },
+        body: JSON.stringify({ ok: true }),
+      });
+    });
+
+    await page.goto("/attendance", { waitUntil: "domcontentloaded" });
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible({ timeout: 45_000 });
+
+    const rows = page.locator("table tbody tr");
+    await expect(rows).toHaveCount(3);
+    // Devon is in Percussion; the fixture secretary's own section is Woodwinds.
+    const devon = rows.filter({ hasText: "Devon Okafor" });
+    await devon.getByRole("button", { name: "Present", exact: true }).click();
+    await expect(
+      devon.getByRole("button", { name: /Change Devon Okafor's mark — currently Present/ })
+    ).toBeVisible();
+
+    // Unmark: choosing Absent deletes the record and the quick action returns.
+    await devon
+      .getByRole("button", { name: /Change Devon Okafor's mark — currently Present/ })
+      .click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole("tab", { name: "Absent" }).click();
+    await dialog.getByRole("button", { name: "Save mark" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(devon.getByRole("button", { name: "Present", exact: true })).toBeVisible();
+    await expect(devon.getByRole("button", { name: /currently/ })).toHaveCount(0);
+  } finally {
+    memberships[0].roles = originalRoles;
+  }
 });

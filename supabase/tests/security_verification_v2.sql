@@ -585,6 +585,19 @@ begin
     'ffffffff-0000-4000-8000-000000000005', 'present', '', '');
   perform public.t_assert(v->>'ok' = 'true', 'S2 secretary can mark any student');
 
+  -- S2b: and can take that mark back — an absent mark deletes the row. The
+  -- student is in Violin; the secretary has no section, so a section-scoped
+  -- regression would refuse this after S2 had already succeeded.
+  v := public.override_attendance(
+    'eeeeeeee-0000-4000-8000-000000000009',
+    'ffffffff-0000-4000-8000-000000000005', 'absent', '', '');
+  perform public.t_assert(v->>'ok' = 'true', 'S2b secretary can unmark any student');
+  perform public.t_assert(
+    (select count(*) from public.attendance_records
+      where event_id = 'eeeeeeee-0000-4000-8000-000000000009'
+        and student_id = 'ffffffff-0000-4000-8000-000000000005') = 0,
+    'S2b an absent mark by a secretary deletes the row');
+
   -- S3: secretary reads all attendance rows.
   perform public.t_assert(
     (select count(*) from public.attendance_records
