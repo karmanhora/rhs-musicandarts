@@ -393,6 +393,24 @@ test.describe("signed-in screens", () => {
     await expect(trigger).toBeFocused();
   });
 
+  test("a sheet opened from the keyboard also restores focus", async ({ page }) => {
+    await installMocks(page, true);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/");
+    await page.waitForTimeout(2200);
+    const trigger = page.getByRole("button", { name: /notifications/i });
+    // The other half of the pair: here the opener keeps focus while the sheet
+    // opens (Enter on a focused button), so the restore follows the focused
+    // element rather than the last pointer press.
+    await trigger.focus();
+    await page.keyboard.press("Enter");
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(trigger).toBeFocused();
+  });
+
   test("the keyboard reaches every bottom-tab destination", async ({ page }) => {
     await installMocks(page, true);
     await page.setViewportSize({ width: 390, height: 844 });

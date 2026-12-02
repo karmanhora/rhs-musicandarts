@@ -1155,10 +1155,16 @@ export function Sheet({
 
   useEffect(() => {
     if (!open) return;
+    // Prefer what holds focus right now: a keyboard open (Enter on the
+    // trigger) leaves it there, and it is the truest opener there is. Only
+    // when focus has already gone to <body> — a WebKit pointer click blurs
+    // the opener — fall back to the pressed control, then to the last one
+    // that held focus.
     const active = document.activeElement as HTMLElement | null;
     const previouslyFocused =
+      (active && active !== document.body && active.isConnected ? active : null) ??
       (lastPointerControl?.isConnected ? lastPointerControl : null) ??
-      (active && active !== document.body && active.isConnected ? active : lastFocusedControl);
+      lastFocusedControl;
     const { overflow } = document.body.style;
     document.body.style.overflow = "hidden";
 
