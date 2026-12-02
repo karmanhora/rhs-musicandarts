@@ -324,6 +324,19 @@ export function AttendanceScreen() {
     if (ok) await loadAttendance();
   }
 
+  /**
+   * One-tap unmark. Absent is the schema's clear: it deletes the record, so the
+   * student returns to "Not recorded" without opening the editor and choosing
+   * Absent there. The button sits beside the saved status for exactly that
+   * reason; the server still applies the caller's section rule.
+   */
+  async function quickUnmark(student: RosterMember) {
+    setBusyStudent(student.user_id);
+    const ok = await mark(student.user_id, "absent", "", "", "Unmarked from the roll");
+    setBusyStudent(null);
+    if (ok) await loadAttendance();
+  }
+
   function openEditor(student: RosterMember) {
     const row = byStudent.get(student.user_id);
     setEditing(student);
@@ -697,24 +710,35 @@ export function AttendanceScreen() {
                           </td>
                           <td className="px-3 py-2 text-right">
                             {row ? (
-                              <button
-                                type="button"
-                                onClick={() => openEditor(student)}
-                                aria-label={`Change ${name}'s mark — currently ${ATTENDANCE_STATUS_LABEL[row.status]}`}
-                                className="motion-press rounded-[var(--radius-chip)]"
-                              >
-                                {/* Keyed by status so a corrected mark visibly lands. */}
-                                <Badge
-                                  key={row.status}
-                                  className={cn(
-                                    "cue-status-pop",
-                                    ATTENDANCE_STATUS_CHIP[row.status],
-                                    "px-2 py-1"
-                                  )}
+                              <div className="flex flex-wrap items-center justify-end gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => openEditor(student)}
+                                  aria-label={`Change ${name}'s mark — currently ${ATTENDANCE_STATUS_LABEL[row.status]}`}
+                                  className="motion-press rounded-[var(--radius-chip)]"
                                 >
-                                  {ATTENDANCE_STATUS_LABEL[row.status]}
-                                </Badge>
-                              </button>
+                                  {/* Keyed by status so a corrected mark visibly lands. */}
+                                  <Badge
+                                    key={row.status}
+                                    className={cn(
+                                      "cue-status-pop",
+                                      ATTENDANCE_STATUS_CHIP[row.status],
+                                      "px-2 py-1"
+                                    )}
+                                  >
+                                    {ATTENDANCE_STATUS_LABEL[row.status]}
+                                  </Badge>
+                                </button>
+                                <Button
+                                  size="sm"
+                                  variant="secondary"
+                                  aria-label={`Unmark ${name}`}
+                                  loading={busyStudent === student.user_id}
+                                  onClick={() => void quickUnmark(student)}
+                                >
+                                  Unmark
+                                </Button>
+                              </div>
                             ) : (
                               <Button
                                 size="sm"
@@ -738,8 +762,9 @@ export function AttendanceScreen() {
             <p className="type-meta mt-2 px-1">
               Whoever has no mark closer to the top, so the students still missing are the ones you
               see first. A student left unmarked has no record for this event — a report says “not
-              recorded”, which is what the make-up email treats as a miss. Tap anyone to mark them
-              late, excused or absent, or to leave a staff note.
+              recorded”, which is what the make-up email treats as a miss.               Tap anyone to mark them
+              late, excused or absent, or to leave a staff note. A saved mark also has an
+              Unmark button that clears it in one tap.
             </p>
           </section>
 

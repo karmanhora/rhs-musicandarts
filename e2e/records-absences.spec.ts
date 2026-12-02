@@ -681,16 +681,11 @@ test("a section leader can mark and unmark anyone in their own section", async (
       })
     ).toBeVisible();
 
+    // Unmark is a direct action beside the saved status, not the editor's
+    // Absent option plus Save.
     await priya
-      .getByRole("button", {
-        name: /Change Priya Raghunathan-Villanueva's mark — currently Present/,
-      })
+      .getByRole("button", { name: "Unmark Priya Raghunathan-Villanueva" })
       .click();
-    const dialog = page.getByRole("dialog");
-    await expect(dialog).toBeVisible();
-    await dialog.getByRole("tab", { name: "Absent" }).click();
-    await dialog.getByRole("button", { name: "Save mark" }).click();
-    await expect(dialog).toBeHidden();
     await expect(priya.getByRole("button", { name: "Present", exact: true })).toBeVisible();
     await expect(priya.getByRole("button", { name: /currently/ })).toHaveCount(0);
   } finally {
