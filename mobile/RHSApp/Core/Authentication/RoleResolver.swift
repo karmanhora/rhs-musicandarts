@@ -40,10 +40,12 @@ struct SupabaseRoleResolver: RoleResolving {
     func resolveRole(for user: AuthenticatedUser) async throws -> RoleResolution {
         // `auth_user_id` is not in the public profile columns; it is only the
         // lookup key, and RLS limits this select to rows the caller may see.
+        // The column is text and stores lowercase UUIDs (migration 021), while
+        // `UUID.uuidString` is uppercase — compare in the stored form.
         let profiles: [ProfileRow] = try await client
             .from("profiles")
             .select("id")
-            .eq("auth_user_id", value: user.id)
+            .eq("auth_user_id", value: user.id.lowercased())
             .limit(1)
             .execute()
             .value

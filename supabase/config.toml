@@ -48,6 +48,11 @@ additional_redirect_urls = [
   # native shell through this custom scheme. src/lib/nativeAuth.ts and
   # ios/App/App/Info.plist use the same value; keep it in the hosted allowlist.
   "org.rhsattendance.app://auth-callback",
+  # The native SwiftUI app derives its callback from the bundle identifier:
+  # Debug uses org.rhsattendance.native.dev and Release org.rhsattendance.native.
+  # Both are registered in the hosted project's allowlist.
+  "org.rhsattendance.native.dev://auth-callback",
+  "org.rhsattendance.native://auth-callback",
 ]
 
 [auth.email]
