@@ -320,6 +320,15 @@ export function CalendarScreen() {
       return;
     }
 
+    // An end at or before the start is never valid: it displays a backwards
+    // range and closes QR check-in the moment the event opens.
+    const endIso =
+      form.all_day || !form.endTime ? null : isoFrom(form.date, form.endTime, false);
+    if (endIso && Date.parse(endIso) <= Date.parse(startIso)) {
+      setFormError("The end time has to be after the start.");
+      return;
+    }
+
     let lateMinutes = 0;
     if (!form.all_day) {
       if (!form.lateTime) {
@@ -342,8 +351,7 @@ export function CalendarScreen() {
       name: form.name.trim(),
       event_type: form.event_type,
       date: startIso,
-      end_date:
-        form.all_day || !form.endTime ? null : isoFrom(form.date, form.endTime, false),
+      end_date: endIso,
       all_day: form.all_day,
       location: form.location.trim(),
       description: form.description.trim(),

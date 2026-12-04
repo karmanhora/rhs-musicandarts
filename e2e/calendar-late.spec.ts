@@ -77,4 +77,31 @@ test.describe("event late setting", () => {
 
     await expect.poll(() => patch?.late_minutes).toBe(45);
   });
+
+  test("an end time before the start is refused without saving", async ({ page }) => {
+    await installMocks(page, true);
+
+    let posted = 0;
+    await page.route(/\/rest\/v1\/events(\?.*)?$/, async (route) => {
+      if (route.request().method() === "POST") {
+        posted += 1;
+        await route.fulfill({ status: 201, contentType: "application/json", body: "[]" });
+        return;
+      }
+      await json(route, []);
+    });
+
+    await page.goto("/calendar");
+
+    await page.getByRole("button", { name: "Add event", exact: true }).click();
+    const sheet = page.getByRole("dialog", { name: "Add event" });
+    await sheet.getByLabel("Name").fill("Impossible call");
+    await sheet.getByLabel("Date").fill("2026-12-10");
+    await sheet.getByLabel("Starts").fill("19:00");
+    await sheet.getByLabel("Ends").fill("18:00");
+    await sheet.getByRole("button", { name: "Add event", exact: true }).click();
+
+    await expect(sheet.getByText("The end time has to be after the start.")).toBeVisible();
+    expect(posted).toBe(0);
+  });
 });

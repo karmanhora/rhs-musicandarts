@@ -119,7 +119,9 @@ insert into public.memberships (user_id, ensemble_id, roles, active, email_upcom
 insert into public.events
   (id, name, type, date, end_date, ensemble_id, event_type, archived, created_at)
 values
-  ('03600000-0000-4000-8000-000000000001', 'Mail Due',        'Rehearsal', '2026-10-23 15:00:00+00', '2026-10-23 17:00:00+00', '03600000-0000-4000-8000-000000000001', 'rehearsal', false, '2026-10-01 00:00:00+00'),
+  -- No end time: this suite reschedules the start past 17:00 at one point, and
+  -- an end would make that a backwards range (events_end_after_start).
+  ('03600000-0000-4000-8000-000000000001', 'Mail Due',        'Rehearsal', '2026-10-23 15:00:00+00', null,                     '03600000-0000-4000-8000-000000000001', 'rehearsal', false, '2026-10-01 00:00:00+00'),
   ('03600000-0000-4000-8000-000000000002', 'Mail Too Far',    'Rehearsal', '2026-10-23 16:00:00+00', null,                     '03600000-0000-4000-8000-000000000001', 'rehearsal', false, '2026-10-01 00:00:00+00'),
   ('03600000-0000-4000-8000-000000000003', 'Mail Too Soon',   'Rehearsal', '2026-10-22 01:00:00+00', null,                     '03600000-0000-4000-8000-000000000001', 'rehearsal', false, '2026-10-01 00:00:00+00'),
   ('03600000-0000-4000-8000-000000000004', 'Mail Past',       'Rehearsal', '2026-10-21 14:00:00+00', null,                     '03600000-0000-4000-8000-000000000001', 'rehearsal', false, '2026-10-01 00:00:00+00'),
