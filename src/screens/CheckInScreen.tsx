@@ -5,6 +5,7 @@ import {
   ChevronRight,
   ClipboardCheck,
   QrCode,
+  RefreshCw,
   ScanLine,
   Timer,
 } from "lucide-react";
@@ -103,6 +104,17 @@ function TokenResult({ token }: { token: string }) {
     () => tokenOutcomes.get(token) ?? null
   );
   const [failure, setFailure] = useState<string | null>(null);
+  /** Bumped by "Try again": the only way the same token is submitted twice. */
+  const [attempt, setAttempt] = useState(0);
+
+  const retry = useCallback(() => {
+    submittedTokens.delete(token);
+    tokenOutcomes.delete(token);
+    setFailure(null);
+    setOutcome(null);
+    setState("working");
+    setAttempt((value) => value + 1);
+  }, [token]);
 
   // The first mount owns the request and always applies its result, even if
   // React re-invokes the effect (StrictMode) — otherwise the second invocation
@@ -119,6 +131,10 @@ function TokenResult({ token }: { token: string }) {
         const { response, kind } = await submitCheckin(profileId, () => recordAttendance(token));
         const { result, error } = response;
         if (error) {
+          // No answer from the server (a dropped connection, a timeout) is not
+          // a refused code. The token goes back on the retryable list so the
+          // student is not stuck with an error and no way to try again.
+          if (!result) submittedTokens.delete(token);
           setFailure(error.message);
           hapticCheckInError();
         } else if (result?.ok) {
@@ -137,7 +153,7 @@ function TokenResult({ token }: { token: string }) {
         setState("done");
       }
     })();
-  }, [token, profileId]);
+  }, [token, profileId, attempt]);
 
   if (state === "working") {
     return (
@@ -162,6 +178,9 @@ function TokenResult({ token }: { token: string }) {
       <Alert tone="error" className="checkin-error">
         {failure ?? outcome?.result.message ?? "That check-in code didn't work."}
       </Alert>
+      <Button block variant="secondary" onClick={retry} icon={<RefreshCw className="h-4 w-4" />}>
+        Try again
+      </Button>
       <p className="type-meta">
         If the code on screen has changed, ask your director or section leader for the current one.
       </p>
@@ -293,7 +312,19 @@ function CheckInForm() {
     [submit]
   );
 
-  const onScannerError = useCallback((message: string) => setFailure(message), []);
+  // The camera's own failure is tracked apart from a refused code, so a camera
+  // that recovers clears its alert without wiping "that code didn't work".
+  const scannerFailure = useRef<string | null>(null);
+  const onScannerError = useCallback((message: string) => {
+    scannerFailure.current = message;
+    setFailure(message);
+  }, []);
+  const onScannerReady = useCallback(() => {
+    const message = scannerFailure.current;
+    if (!message) return;
+    scannerFailure.current = null;
+    setFailure((current) => (current === message ? null : current));
+  }, []);
 
   if (outcome?.result.ok) return <CheckInOutcome outcome={outcome.result} kind={outcome.kind} />;
 
@@ -329,7 +360,12 @@ function CheckInForm() {
         >
           {tab === "scan" ? (
             <div className="space-y-2">
-              <QrScanner active={!busy} onDecode={onDecode} onError={onScannerError} />
+              <QrScanner
+                active={!busy}
+                onDecode={onDecode}
+                onError={onScannerError}
+                onReady={onScannerReady}
+              />
               <p className="type-meta text-center">
                 Point your camera at the QR code on the screen.
               </p>

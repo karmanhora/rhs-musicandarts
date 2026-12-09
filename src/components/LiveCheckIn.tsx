@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { QRCodeSVG } from "qrcode.react";
 import { CheckCircle2, RefreshCw, Timer, Users, X } from "lucide-react";
@@ -15,10 +15,17 @@ import {
   Spinner,
   cn,
 } from "./ui";
+import { ExpiredCode } from "./ExpiredCode";
 import { fetchAttendance, fetchRoster, fetchSessionForEvent } from "../lib/queries";
 import { startCheckinSession } from "../lib/rpc";
 import { checkinWindow } from "../lib/checkin";
-import type { AttendanceRow, EventRow, RosterMember, RpcResult } from "../lib/types";
+import type {
+  AttendanceRow,
+  CheckinSessionRow,
+  EventRow,
+  RosterMember,
+  RpcResult,
+} from "../lib/types";
 import { usePrograms } from "../hooks/usePrograms";
 import { eventTypeChip, eventTypeLabel } from "../lib/constants";
 import {
@@ -51,6 +58,26 @@ export function LiveCheckIn({ event, onExit }: { event: EventRow; onExit: () => 
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [attendance, setAttendance] = useState<AttendanceRow[]>([]);
   const [roster, setRoster] = useState<RosterMember[]>([]);
+  const [refreshing, setRefreshing] = useState(false);
+  /**
+   * The poll's bookkeeping, in refs: it must survive a re-render without
+   * restarting the interval, and a second request must never overtake the one
+   * already running.
+   */
+  const poll = useRef({ inFlight: false, queued: false, started: 0, applied: 0 });
+  /**
+   * The code this screen is showing, compared by the poll without re-creating
+   * it. The expiry is kept beside the token because a *newer* code always
+   * expires later: that is how a read that started before this screen's own
+   * start is recognised as older and ignored.
+   */
+  const sessionShown = useRef<{ token: string; expiresAt: number } | null>(null);
+  useEffect(() => {
+    sessionShown.current =
+      session?.token && session.expires_at
+        ? { token: session.token, expiresAt: Date.parse(session.expires_at) }
+        : null;
+  }, [session]);
   // The smartboard view reuses this component's session and polling; it is a
   // presentation of the same live code, never a second one.
   const [display, setDisplay] = useState(false);
@@ -81,23 +108,89 @@ export function LiveCheckIn({ event, onExit }: { event: EventRow; onExit: () => 
   // after it either — the screen just stops pretending otherwise.
   const ended = !checkinWindow(event, nowMs).open;
 
+  /**
+   * Adopt the session the database currently holds.
+   *
+   * `start_checkin_session` keeps exactly one live code per event, so a staff
+   * member who starts one on another device replaces the code on this wall. A
+   * poll that finds a different live token switches this display to it instead
+   * of leaving a dead code that answers "That code was not recognized". A read
+   * this caller may not see (a session another section leader started, hidden
+   * by its own row policy) answers null and changes nothing.
+   */
+  const adoptSession = useCallback((live: CheckinSessionRow | null) => {
+    if (!live?.token || !live.entry_code || !live.expires_at) return;
+    const expiresAt = Date.parse(live.expires_at);
+    if (!Number.isFinite(expiresAt) || expiresAt <= Date.now()) return;
+
+    const shown = sessionShown.current;
+    if (shown?.token === live.token) return;
+    // A new code is minted later and lives the same five minutes, so it always
+    // expires after the code it replaced. An earlier expiry is an older row
+    // read by a request that began before this screen started its own code.
+    if (shown && expiresAt <= shown.expiresAt) return;
+
+    sessionShown.current = { token: live.token, expiresAt };
+    setSession({
+      ok: true,
+      token: live.token,
+      entry_code: live.entry_code,
+      expires_at: live.expires_at,
+    });
+  }, []);
+
+  /**
+   * One read of the room, and never two at once.
+   *
+   * The projector polls every five seconds. A slow request used to overlap the
+   * next tick and whichever answered last won, so a stale answer could erase a
+   * check-in that had just appeared. Calls now serialise: a tick that arrives
+   * while a read is running is coalesced into one follow-up, and an answer
+   * older than the last applied one is discarded.
+   */
   const refreshLive = useCallback(async () => {
     if (!programId) return;
-    try {
-      const [att, people] = await Promise.all([
-        fetchAttendance(programId, {
-          from: startOfDay(event.date).toISOString(),
-          to: endOfDay(event.date).toISOString(),
-        }),
-        fetchRoster(programId),
-      ]);
-      setAttendance(att.filter((a) => a.event_id === event.id));
-      setRoster(people);
-      setError(null);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not refresh the live roster.");
+    if (poll.current.inFlight) {
+      poll.current.queued = true;
+      return;
     }
-  }, [programId, event.id, event.date]);
+    poll.current.inFlight = true;
+    setRefreshing(true);
+    try {
+      do {
+        poll.current.queued = false;
+        const mine = (poll.current.started += 1);
+        try {
+          const [att, people, live] = await Promise.all([
+            fetchAttendance(programId, {
+              from: startOfDay(event.date).toISOString(),
+              to: endOfDay(event.date).toISOString(),
+            }),
+            fetchRoster(programId),
+            fetchSessionForEvent(event.id),
+          ]);
+          // Single-flight already makes out-of-order answers impossible; this
+          // comparison is a cheap invariant kept so a future second caller
+          // cannot quietly reintroduce the overlap that lost a check-in.
+          if (mine < poll.current.applied) continue;
+          poll.current.applied = mine;
+          setAttendance(att.filter((a) => a.event_id === event.id));
+          setRoster(people);
+          setError(null);
+          adoptSession(live);
+        } catch (e) {
+          // Keep the last good figures on screen and say what failed. A failed
+          // read never replaces them with zeroes.
+          if (mine >= poll.current.applied) {
+            setError(e instanceof Error ? e.message : "Could not refresh the live roster.");
+          }
+        }
+      } while (poll.current.queued);
+    } finally {
+      poll.current.inFlight = false;
+      setRefreshing(false);
+    }
+  }, [programId, event.id, event.date, adoptSession]);
 
   // Adopt a session that is already running (e.g. the projector page reloaded).
   useEffect(() => {
@@ -105,15 +198,7 @@ export function LiveCheckIn({ event, onExit }: { event: EventRow; onExit: () => 
     void (async () => {
       try {
         const existing = await fetchSessionForEvent(event.id);
-        if (cancelled || !existing) return;
-        if (new Date(existing.expires_at).getTime() > Date.now()) {
-          setSession({
-            ok: true,
-            token: existing.token,
-            entry_code: existing.entry_code,
-            expires_at: existing.expires_at,
-          });
-        }
+        if (!cancelled) adoptSession(existing);
       } catch (e) {
         if (!cancelled) {
           setError(e instanceof Error ? e.message : "Could not check for an active session.");
@@ -123,12 +208,23 @@ export function LiveCheckIn({ event, onExit }: { event: EventRow; onExit: () => 
     return () => {
       cancelled = true;
     };
-  }, [event.id]);
+  }, [event.id, adoptSession]);
 
   useEffect(() => {
     void refreshLive();
-    const id = window.setInterval(() => void refreshLive(), POLL_MS);
-    return () => window.clearInterval(id);
+    const id = window.setInterval(() => {
+      // A hidden tab (a sleeping wall display) pauses the poll; coming back to
+      // it reads immediately instead of waiting out the next five seconds.
+      if (document.visibilityState === "visible") void refreshLive();
+    }, POLL_MS);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void refreshLive();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
   }, [refreshLive]);
 
   useEffect(() => {
@@ -154,6 +250,14 @@ export function LiveCheckIn({ event, onExit }: { event: EventRow; onExit: () => 
         setError(result?.message ?? "Could not start a check-in.");
         return;
       }
+      // Record the code before the render, so a poll that read the previous
+      // session cannot adopt it back over the code we just started.
+      if (result.token && result.expires_at) {
+        const expiresAt = Date.parse(result.expires_at);
+        if (Number.isFinite(expiresAt)) {
+          sessionShown.current = { token: result.token, expiresAt };
+        }
+      }
       setSession(result);
       void refreshLive();
     } catch (e) {
@@ -174,9 +278,19 @@ export function LiveCheckIn({ event, onExit }: { event: EventRow; onExit: () => 
     [roster]
   );
 
+  /**
+   * Who counts as here: an attended mark, never an excused one, and only for
+   * somebody the wall is actually showing. A paused member's old row (or a
+   * director's) must not be counted against a roster it is not on — that is
+   * what made "still missing" go negative.
+   */
+  const studentIds = useMemo(() => new Set(students.map((m) => m.user_id)), [students]);
   const checkedIn = useMemo(
-    () => attendance.filter((a) => a.attended && a.status !== "excused"),
-    [attendance]
+    () =>
+      attendance.filter(
+        (a) => a.attended && a.status !== "excused" && studentIds.has(a.student_id)
+      ),
+    [attendance, studentIds]
   );
 
   const missingBySection = useMemo(() => {
@@ -217,7 +331,7 @@ export function LiveCheckIn({ event, onExit }: { event: EventRow; onExit: () => 
     ? Math.round((checkedIn.length / students.length) * 100)
     : 0;
 
-  const missingCount = students.length - checkedIn.length;
+  const missingCount = Math.max(0, students.length - checkedIn.length);
   const waitingForFirstScan = attendance.length === 0 && checkedIn.length === 0;
 
   const checkinUrl = session?.token
@@ -261,7 +375,22 @@ export function LiveCheckIn({ event, onExit }: { event: EventRow; onExit: () => 
         </Button>
       </header>
 
-      {error ? <Alert tone="warn">{error}</Alert> : null}
+      {error ? (
+        <Alert tone="warn">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <span>{error}</span>
+            <Button
+              size="sm"
+              variant="secondary"
+              loading={refreshing}
+              onClick={() => void refreshLive()}
+              icon={<RefreshCw className="h-4 w-4" />}
+            >
+              Try again
+            </Button>
+          </div>
+        </Alert>
+      ) : null}
 
       {!canRunCode ? (
         <Alert tone="info">
@@ -303,14 +432,29 @@ export function LiveCheckIn({ event, onExit }: { event: EventRow; onExit: () => 
           {/* Keyed to the session: a refreshed code lands as a fresh arrival
               instead of silently swapping pixels. */}
           <Card key={session.token} className="flex flex-col items-center gap-5 py-5 sm:py-6">
-            <div
-              className={cn(
-                "rounded-[var(--radius-control)] bg-white p-3 ring-1 ring-[var(--cue-line-strong)] transition-opacity",
-                expired && "opacity-25"
-              )}
-            >
-              <QRCodeSVG value={checkinUrl} size={240} level="M" fgColor="#173b28" bgColor="#ffffff" />
-            </div>
+            {/* An expired code is not a code. It used to stay on screen at 25%
+                opacity, so a student could still scan a square that the server
+                would refuse; now the field itself says the code is over. The
+                white pad is the code's quiet zone — a dark page edge directly
+                against the modules is what makes a projected code fail to
+                decode. */}
+            {expired ? (
+              <ExpiredCode size="card" detail="Start a new one below." />
+            ) : (
+              <div
+                data-qr="live"
+                className="rounded-[var(--radius-control)] bg-white p-4 ring-1 ring-[var(--cue-line-strong)] sm:p-5"
+              >
+                <QRCodeSVG
+                  value={checkinUrl}
+                  size={256}
+                  level="M"
+                  fgColor="#173b28"
+                  bgColor="#ffffff"
+                  className="block h-auto w-full max-w-[16rem]"
+                />
+              </div>
+            )}
 
             {/* The code is one unbreakable token, so its size is the only thing
                 that keeps it inside the card. Eight characters at 3rem measure

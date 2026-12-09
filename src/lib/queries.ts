@@ -185,7 +185,7 @@ export async function fetchThemeTokens(programId: string): Promise<Record<string
 
 /** The whole band roster: membership + person + section, alphabetical. */
 export async function fetchRoster(programId: string): Promise<RosterMember[]> {
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("memberships")
     .select(
       `user_id,section_id,roles,active,joined_at,` +
@@ -193,6 +193,10 @@ export async function fetchRoster(programId: string): Promise<RosterMember[]> {
         `section:sections(id,name)`
     )
     .eq("ensemble_id", programId);
+
+  // A failed read is not an empty roster. Callers show this message; returning
+  // `[]` would make the live check-in say "0 of 0" after one dropped request.
+  if (error) throw new Error(error.message);
 
   const rows = (data ?? []) as unknown as {
     user_id: string;
@@ -274,7 +278,9 @@ export async function fetchAttendance(
   if (opts.from) q = q.gte("event.date", opts.from);
   if (opts.to) q = q.lt("event.date", opts.to);
 
-  const { data } = await q;
+  const { data, error } = await q;
+  // See fetchRoster(): an error must reach the screen, not become zero present.
+  if (error) throw new Error(error.message);
   return ((data ?? []) as unknown as AttendanceRow[]).map((r) => ({
     id: r.id,
     event_id: r.event_id,
@@ -300,12 +306,21 @@ export async function fetchStaffNotes(
   return (data ?? []) as AttendanceStaffNoteRow[];
 }
 
-/** The live (or just-expired) check-in session for an event, if any. */
+/**
+ * The live (or just-expired) check-in session for an event, if any.
+ *
+ * One row at most, chosen explicitly. `maybeSingle()` alone errors when two
+ * rows exist — which two staff members starting a code at the same instant can
+ * produce on a database without the row lock — and an error there made the
+ * projector silently ignore a running session.
+ */
 export async function fetchSessionForEvent(eventId: string): Promise<CheckinSessionRow | null> {
   const { data } = await supabase
     .from("checkin_sessions")
     .select("*")
     .eq("event_id", eventId)
+    .order("expires_at", { ascending: false })
+    .limit(1)
     .maybeSingle<CheckinSessionRow>();
   return (data as CheckinSessionRow | null) ?? null;
 }

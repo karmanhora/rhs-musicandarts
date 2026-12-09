@@ -107,14 +107,21 @@ export function RolesScreen() {
     }
     setRoles(rolesResponse.result.roles ?? []);
 
-    const [rosterRows, assignmentRows, auditResponse] = await Promise.all([
-      fetchRoster(programId),
-      fetchRoleAssignments(programId),
-      listRoleAudit(programId, 30),
-    ]);
-    setRoster(rosterRows);
-    setAssignments(assignmentRows);
-    setAudit(auditResponse.result?.ok ? (auditResponse.result.entries ?? []) : []);
+    // A failed roster read is shown over the rows already on screen: the
+    // queries throw rather than return `[]` for an error, so an error is never
+    // drawn as "this program has nobody in it".
+    try {
+      const [rosterRows, assignmentRows, auditResponse] = await Promise.all([
+        fetchRoster(programId),
+        fetchRoleAssignments(programId),
+        listRoleAudit(programId, 30),
+      ]);
+      setRoster(rosterRows);
+      setAssignments(assignmentRows);
+      setAudit(auditResponse.result?.ok ? (auditResponse.result.entries ?? []) : []);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not load the roster.");
+    }
   }, [programId]);
 
   useEffect(() => {

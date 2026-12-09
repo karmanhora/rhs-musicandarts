@@ -128,6 +128,10 @@ export async function submitCheckin(
   }
 
   const response = await run();
+  // The snapshot is stale the moment a check-in lands. Dropping it makes the
+  // next read (a retry, a second event, the staff display) see the real rows
+  // instead of classifying a repeat as new.
+  if (response.result?.ok) cached = null;
   return { response, kind: classify(before, response.result) };
 }
 

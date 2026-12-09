@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { QRCodeSVG } from "qrcode.react";
 import { Timer } from "lucide-react";
 import { cn } from "./ui";
+import { ExpiredCode } from "./ExpiredCode";
 import type { EventRow } from "../lib/types";
 import { fmtTime, mmss, relativeDay } from "../lib/date";
 
@@ -114,23 +115,31 @@ export function FullScreenCheckIn({
         <div className="flex flex-1 flex-col items-center justify-center gap-5 text-center">
           {/* The QR keeps its white field and dark foreground in both themes:
               a projected code has to stay scannable, so it is the one surface
-              that does not follow the page tokens. */}
-          <div
-            className={cn(
-              "rounded-[var(--radius-panel)] bg-white p-3 ring-1 ring-[var(--cue-line-strong)] sm:p-4",
-              expired && "opacity-20"
-            )}
-          >
-            <QRCodeSVG
-              value={checkinUrl}
-              size={512}
-              level="M"
-              fgColor="#173b28"
-              bgColor="#ffffff"
-              className="block h-[min(48vh,76vw)] max-h-[32rem] w-[min(48vh,76vw)] max-w-[32rem]"
-              aria-hidden="true"
-            />
-          </div>
+              that does not follow the page tokens. The white pad is the code's
+              quiet zone: a dark page edge touching the modules is a common
+              reason a projected code will not decode from the back of a hall.
+
+              An expired code is replaced, not faded. A 20%-opacity square is
+              still a square a camera can read, and every scan of it earns the
+              student "That code has expired". */}
+          {expired ? (
+            <ExpiredCode size="display" />
+          ) : (
+            <div
+              data-qr="live"
+              className="rounded-[var(--radius-panel)] bg-white p-4 ring-1 ring-[var(--cue-line-strong)] sm:p-6"
+            >
+              <QRCodeSVG
+                value={checkinUrl}
+                size={512}
+                level="M"
+                fgColor="#173b28"
+                bgColor="#ffffff"
+                className="block h-[min(48vh,76vw)] max-h-[32rem] w-[min(48vh,76vw)] max-w-[32rem]"
+                aria-hidden="true"
+              />
+            </div>
+          )}
 
           <div className="w-full min-w-0">
             <p className="type-label">Or type this code</p>

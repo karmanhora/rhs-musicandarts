@@ -24,7 +24,7 @@ exists, but nothing in the code assumes it is the only one.
 | `public/` | The app's brand assets: one `logo.svg` and the icons rendered from it — see [`BRAND_ASSETS.md`](BRAND_ASSETS.md) |
 | `scripts/migrate/` | The clone pipeline: dump OLD → restore → migrate → verify |
 | `scripts/brand/` | Renders the PNG icons from `public/logo.svg` with a headless browser |
-| `scripts/dev/` | `verify_migrations_locally.sh` — applies every migration and runs every suite against a throwaway local database; `check_teacher_invite_race.sh` — two real connections racing for one invitation code; `check_event_digest.mjs`, `check_event_reminders.mjs` and `check_makeup_emails.mjs` — the mail senders with the network stubbed |
+| `scripts/dev/` | `verify_migrations_locally.sh` — applies every migration and runs every suite against a throwaway local database; `check_teacher_invite_race.sh` — two real connections racing for one invitation code; `check_checkin_race.sh` — two real connections: an uncommitted excuse against a student's scan; `check_event_digest.mjs`, `check_event_reminders.mjs` and `check_makeup_emails.mjs` — the mail senders with the network stubbed |
 | `docs/` | This file, the platform plan, [`AUTH_MIGRATION.md`](AUTH_MIGRATION.md), [`TEACHER_VERIFICATION.md`](TEACHER_VERIFICATION.md), [`EMAIL_SETUP.md`](EMAIL_SETUP.md), [`BRAND_ASSETS.md`](BRAND_ASSETS.md), [`SECURITY_HEADERS.md`](SECURITY_HEADERS.md), [`IOS.md`](IOS.md) and the [App Store listing draft](APP_STORE_LISTING.md) |
 | `reference/RHS-BAND/` | Read-only clone of the old app, for conventions only |
 | `.tools/pgsql/bin` | Portable PostgreSQL 18 client used by the migration scripts (gitignored) |
@@ -208,6 +208,12 @@ one manual step for people who already have attendance history — is in
 
 No identity helper is executable by `anon`, and an unknown `sub` resolves to NULL,
 so every policy denies rather than guessing.
+
+**An account that appears banned** is not a feature: it is a paused profile
+(`deactivated = true`), a removed membership, a Supabase Auth ban, a rate limit,
+a duplicate person row, or a lost session. [ACCOUNT_ACCESS.md](ACCOUNT_ACCESS.md)
+identifies which one from the sentence the person reports, with read-only SQL and
+the smallest safe fix for each.
 
 **Roster gate.** A signed-in account with no roster lands on one of two doors,
 chosen by its signup type: a student — or any account that never declared teacher
