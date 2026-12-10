@@ -41,6 +41,7 @@ import { checkinWindow } from "../lib/checkin";
 import { useNow } from "../hooks/useNow";
 import type { AttendanceRow, AttendanceStatus, EventRow, RosterMember } from "../lib/types";
 import { usePrograms } from "../hooks/usePrograms";
+import posthog from "../lib/posthog";
 import {
   ATTENDANCE_MEANING,
   ATTENDANCE_STATUS_CHIP,
@@ -66,6 +67,9 @@ const STATUS_OPTIONS: { value: AttendanceStatus; label: string }[] = [
   { value: "present", label: "Present" },
   { value: "late", label: "Late" },
   { value: "excused", label: "Excused" },
+  // Not expected at this event: out of its percentage, never chased for a
+  // make-up. Stored per student per event, like every other mark.
+  { value: "not_required", label: "Not required" },
   { value: "absent", label: "Absent" },
 ];
 
@@ -236,15 +240,29 @@ export function AttendanceScreen() {
     let present = 0;
     let late = 0;
     let excused = 0;
+    let notRequired = 0;
     for (const s of students) {
       const row = byStudent.get(s.user_id);
       if (!row) continue;
       if (row.status === "present") present += 1;
       else if (row.status === "late") late += 1;
       else if (row.status === "excused") excused += 1;
+      else if (row.status === "not_required") notRequired += 1;
     }
     const marked = present + late + excused;
-    return { present, late, excused, marked, unmarked: Math.max(0, students.length - marked) };
+    // A student marked not required is not expected at this event, so they are
+    // not part of the "marked of N" denominator either — the same rule the
+    // database applies to the percentage (attendance_pct_for).
+    const expected = Math.max(0, students.length - notRequired);
+    return {
+      present,
+      late,
+      excused,
+      notRequired,
+      marked,
+      expected,
+      unmarked: Math.max(0, expected - marked),
+    };
   }, [students, byStudent]);
 
   /**
@@ -337,6 +355,18 @@ export function AttendanceScreen() {
     if (ok) await loadAttendance();
   }
 
+  /**
+   * One-tap "Required": takes back a Not required mark. The schema's clear is
+   * the absent choice (it deletes the row), so the student returns to "Not
+   * recorded" and counts for this event again.
+   */
+  async function quickRequire(student: RosterMember) {
+    setBusyStudent(student.user_id);
+    const ok = await mark(student.user_id, "absent", "", "", "No longer marked not required");
+    setBusyStudent(null);
+    if (ok) await loadAttendance();
+  }
+
   function openEditor(student: RosterMember) {
     const row = byStudent.get(student.user_id);
     setEditing(student);
@@ -396,6 +426,11 @@ export function AttendanceScreen() {
       );
       return;
     }
+    posthog.capture("attendance_bulk_marked", {
+      event_id: selected.id,
+      student_count: remaining.length,
+      status: "present",
+    });
     toast.success(`Marked ${remaining.length} present.`);
   }
 
@@ -408,7 +443,7 @@ export function AttendanceScreen() {
     );
   }
 
-  const pct = students.length ? Math.round((counts.marked / students.length) * 100) : 0;
+  const pct = counts.expected ? Math.round((counts.marked / counts.expected) * 100) : 0;
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-5 pb-10 sm:px-6 sm:py-6">
@@ -451,7 +486,7 @@ export function AttendanceScreen() {
                       {counts.marked}
                     </span>
                     <span className="text-xl text-[var(--cue-stage-ink)]/55">
-                      of {students.length}
+                      of {counts.expected}
                     </span>
                     {counts.unmarked > 0 ? (
                       <TempoBars className="ml-1 self-center text-[var(--cue-gold-on-brand)]" />
@@ -463,6 +498,11 @@ export function AttendanceScreen() {
                       style={{ transform: `scaleX(${pct / 100})` }}
                     />
                   </div>
+                  {counts.notRequired > 0 ? (
+                    <p className="mt-2 text-[0.8125rem] text-[var(--cue-stage-ink)]/75">
+                      {counts.notRequired} not required — left out of this event's percentage
+                    </p>
+                  ) : null}
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
@@ -729,15 +769,27 @@ export function AttendanceScreen() {
                                     {ATTENDANCE_STATUS_LABEL[row.status]}
                                   </Badge>
                                 </button>
-                                <Button
-                                  size="sm"
-                                  variant="secondary"
-                                  aria-label={`Unmark ${name}`}
-                                  loading={busyStudent === student.user_id}
-                                  onClick={() => void quickUnmark(student)}
-                                >
-                                  Unmark
-                                </Button>
+                                {row.status === "not_required" ? (
+                                  <Button
+                                    size="sm"
+                                    variant="secondary"
+                                    aria-label={`Mark ${name} required again`}
+                                    loading={busyStudent === student.user_id}
+                                    onClick={() => void quickRequire(student)}
+                                  >
+                                    Required
+                                  </Button>
+                                ) : (
+                                  <Button
+                                    size="sm"
+                                    variant="secondary"
+                                    aria-label={`Unmark ${name}`}
+                                    loading={busyStudent === student.user_id}
+                                    onClick={() => void quickUnmark(student)}
+                                  >
+                                    Unmark
+                                  </Button>
+                                )}
                               </div>
                             ) : (
                               <Button
@@ -762,9 +814,11 @@ export function AttendanceScreen() {
             <p className="type-meta mt-2 px-1">
               Whoever has no mark closer to the top, so the students still missing are the ones you
               see first. A student left unmarked has no record for this event — a report says “not
-              recorded”, which is what the make-up email treats as a miss.               Tap anyone to mark them
-              late, excused or absent, or to leave a staff note. A saved mark also has an
-              Unmark button that clears it in one tap.
+              recorded”, which is what the make-up email treats as a miss. Tap anyone to mark them
+              late, excused, not required or absent, or to leave a staff note. A saved mark also has
+              a one-tap button that clears it. “Not required” tells the app this student was not
+              expected at this event: it leaves them out of the percentage and the make-up email,
+              and Required takes it back.
             </p>
           </section>
 
@@ -902,8 +956,9 @@ export function AttendanceScreen() {
             </Field>
 
             <p className="type-meta">
-              Choosing Absent removes any mark for this event, so the event counts as a miss. Only a
-              real change is recorded, and nothing is recorded if the save fails.
+              Choosing Absent removes any mark for this event, so the event counts as a miss.
+              Choosing Not required keeps them off this event's percentage and out of the make-up
+              email. Only a real change is recorded, and nothing is recorded if the save fails.
             </p>
           </div>
         ) : null}

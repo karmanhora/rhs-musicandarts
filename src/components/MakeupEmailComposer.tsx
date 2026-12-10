@@ -597,6 +597,13 @@ function MakeupEmailComposer({
                 that is what “absent” means here, so a correction on the roll takes them straight off
                 this list.
               </p>
+              {Number(context.not_required_count ?? 0) > 0 ? (
+                <p className="type-meta">
+                  {context.not_required_count}{" "}
+                  {Number(context.not_required_count) === 1 ? "student was" : "students were"} marked
+                  Not required for this event, so they are not on this list and will not be emailed.
+                </p>
+              ) : null}
 
               {refreshError ? <Alert tone="error">{refreshError}</Alert> : null}
 

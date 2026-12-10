@@ -21,7 +21,14 @@ export type AttendanceRequirement = "required" | "optional" | "none";
 /** Where an event came from — the app or the Google Calendar sync. */
 export type EventSource = "manual" | "google_calendar";
 
-export type AttendanceStatus = "present" | "absent" | "excused" | "late";
+/**
+ * The words a mark can take. `not_required` means the student was not expected
+ * at that event: they are left out of its percentage and never chased for a
+ * make-up, and it is stored per student per event like every other mark.
+ * `absent` is the clear — the schema deletes the row — so a report calls that
+ * "not recorded".
+ */
+export type AttendanceStatus = "present" | "absent" | "excused" | "late" | "not_required";
 
 export interface Profile {
   id: string;
@@ -250,6 +257,8 @@ export interface MakeupEmailContext {
   roster_size?: number;
   /** How many of them are absent, reachable or not. */
   absent_count?: number;
+  /** Students marked not required at the event: never in the absentee groups. */
+  not_required_count?: number;
   recipients?: MakeupEmailRecipient[];
   unreachable?: MakeupEmailUnreachable[];
 }
@@ -604,6 +613,12 @@ export interface RpcResult {
   basis?: string;
   /** `get_event_attendance_summary()`: roster members with no record at all. */
   unrecorded?: number;
+  /** `get_event_attendance_summary()`: students marked not required at the event. */
+  not_required?: number;
+  /** `get_event_requirement_stats()`: not-required marks in the program. */
+  not_required_marks?: number;
+  /** `makeup_email_context()`: students marked not required at the event. */
+  not_required_count?: number;
   attendance_requirement?: AttendanceRequirement;
   checkin_mode?: CheckinMode;
 
@@ -649,6 +664,8 @@ export interface TrendRow {
   present_count: number;
   excused_count: number;
   late_count: number;
+  /** Students marked not required for this event; subtract from `roster_size`. */
+  not_required_count: number;
 }
 
 /**

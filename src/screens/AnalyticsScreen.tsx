@@ -455,10 +455,14 @@ export function AnalyticsScreen() {
                 </thead>
                 <tbody>
                   {trend.map((row) => {
+                    // Students marked not required were not expected at this
+                    // event, so they leave the rate's denominator.
+                    const expected = Math.max(
+                      0,
+                      row.roster_size - (row.not_required_count ?? 0)
+                    );
                     const rate =
-                      row.roster_size > 0
-                        ? Math.round((row.present_count / row.roster_size) * 100)
-                        : 0;
+                      expected > 0 ? Math.round((row.present_count / expected) * 100) : 0;
                     return (
                       <tr
                         key={row.id}
@@ -483,8 +487,11 @@ export function AnalyticsScreen() {
                           </button>
                         </td>
                         <td className="type-meta hidden px-3 py-2 tabular sm:table-cell">
-                          {row.present_count} of {row.roster_size}
+                          {row.present_count} of {expected}
                           {row.excused_count > 0 ? ` · ${row.excused_count} excused` : ""}
+                          {row.not_required_count > 0
+                            ? ` · ${row.not_required_count} not required`
+                            : ""}
                         </td>
                         <td className="px-4 py-2 text-right">
                           <Badge className={toneFor(rate).chip}>{rate}%</Badge>
@@ -569,20 +576,33 @@ export function AnalyticsScreen() {
 
             {typeof summary.total === "number" && typeof summary.present === "number" ? (
               <div className="space-y-2">
-                <p className="text-sm font-semibold">
-                  {summary.present} of {summary.total} on the roster attended
-                  {summary.late ? ` — ${summary.late} of them late` : ""}.
-                </p>
-                <div className="h-2 overflow-hidden rounded-full bg-[var(--cue-raised)]">
-                  <div
-                    className="cue-meter-fill h-full rounded-full bg-[var(--cue-present)]"
-                    style={{
-                      transform: `scaleX(${
-                        summary.total > 0 ? (summary.present ?? 0) / summary.total : 0
-                      })`,
-                    }}
-                  />
-                </div>
+                {(() => {
+                  // Not-required students were not expected, so they are not in
+                  // this denominator; the sheet names the count separately.
+                  const notRequired = summary.not_required ?? 0;
+                  const expected = Math.max(0, summary.total - notRequired);
+                  return (
+                    <>
+                      <p className="text-sm font-semibold">
+                        {summary.present} of {expected} expected attended
+                        {summary.late ? ` — ${summary.late} of them late` : ""}.
+                        {notRequired > 0
+                          ? ` ${notRequired} ${notRequired === 1 ? "student was" : "students were"} not required.`
+                          : ""}
+                      </p>
+                      <div className="h-2 overflow-hidden rounded-full bg-[var(--cue-raised)]">
+                        <div
+                          className="cue-meter-fill h-full rounded-full bg-[var(--cue-present)]"
+                          style={{
+                            transform: `scaleX(${
+                              expected > 0 ? (summary.present ?? 0) / expected : 0
+                            })`,
+                          }}
+                        />
+                      </div>
+                    </>
+                  );
+                })()}
               </div>
             ) : null}
 

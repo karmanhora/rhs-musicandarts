@@ -147,6 +147,8 @@ export const ATTENDANCE_MEANING: Record<AttendanceStatus | "none", string> = {
   present: "On time and counted present.",
   late: "Arrived after the event's late mark.",
   excused: "A reviewer excused them, so it is left out of their percentage.",
+  not_required:
+    "Not expected at this event. They are left out of its percentage and are never chased for a make-up.",
   absent: "A staff member saved an explicit absent mark.",
   none: "No mark was saved. Reports say “Not recorded” — that is not the same as a saved absent.",
 };
@@ -155,18 +157,21 @@ export const ATTENDANCE_STATUS_LABEL: Record<AttendanceStatus, string> = {
   present: "Present",
   late: "Late",
   excused: "Excused",
+  not_required: "Not required",
   absent: "Absent",
 };
 
 /**
  * One status, one colour, everywhere: present green, late amber, excused slate,
  * absent red. These are the only four colours in the app that mean a state, so
- * they are never used decoratively.
+ * they are never used decoratively. Not required is neutral on purpose: it is
+ * not a judgement about a student, it says they were not expected.
  */
 export const ATTENDANCE_STATUS_CHIP: Record<AttendanceStatus, string> = {
   present: "bg-[var(--cue-present-bg)] text-[var(--cue-present)]",
   late: "bg-[var(--cue-late-bg)] text-[var(--cue-late)]",
   excused: "bg-[var(--cue-excused-bg)] text-[var(--cue-excused)]",
+  not_required: "bg-[var(--cue-raised)] text-[var(--cue-muted)]",
   absent: "bg-[var(--cue-absent-bg)] text-[var(--cue-absent)]",
 };
 
@@ -203,6 +208,7 @@ export const HISTORY_STATUS_LABEL: Record<AttendanceStatus | "none", string> = {
   present: "Present",
   late: "Late",
   excused: "Excused",
+  not_required: "Not required",
   absent: "Absent (recorded)",
   none: "No record",
 };

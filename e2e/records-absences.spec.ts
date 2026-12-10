@@ -494,6 +494,78 @@ test("the roll puts students with no mark first, and re-sorts after a mark", asy
 });
 
 /**
+ * "Not required" is one student at one event. The roll names it, leaves that
+ * student out of the "of N" denominator the meter uses, and offers one tap to
+ * take it back — the Absent clear, which is how this schema removes a mark.
+ */
+test("a student can be marked not required for one event, then required again", async ({ page }) => {
+  await installMocks(page, true);
+  await serveEvents(page);
+  await serveRoster(page);
+
+  const marks: Record<string, unknown>[] = [
+    {
+      id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+      event_id: HISTORY_EVENT,
+      student_id: STUDENTS[1].id,
+      attended: false,
+      checked_in_at: null,
+      status: "not_required",
+      excuse_reason: "",
+      is_late: false,
+      marked_by: PROFILE_ID,
+    },
+  ];
+  await page.route(/\/rest\/v1\/attendance_records(\?.*)?$/, (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      headers: {
+        "access-control-allow-origin": "*",
+        "content-range": `0-${Math.max(marks.length - 1, 0)}/${marks.length}`,
+      },
+      body: JSON.stringify(marks),
+    })
+  );
+  // "Required" is the Absent choice: the server deletes the row.
+  await page.route(/\/rest\/v1\/rpc\/override_attendance_with_reason$/, async (route) => {
+    const body = route.request().postDataJSON() as { p_student_id: string; p_status: string };
+    if (body.p_status === "absent") {
+      const at = marks.findIndex((m) => m.student_id === body.p_student_id);
+      if (at >= 0) marks.splice(at, 1);
+    }
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      headers: { "access-control-allow-origin": "*" },
+      body: JSON.stringify({ ok: true }),
+    });
+  });
+
+  await page.goto("/attendance", { waitUntil: "domcontentloaded" });
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible({ timeout: 45_000 });
+
+  const row = page
+    .locator("table tbody tr")
+    .filter({ hasText: "Priya Raghunathan-Villanueva" });
+  await expect(row).toContainText("Not required");
+  // The meter's denominator is the two students who were expected, and the
+  // stage says why.
+  const marked = page.locator("p.type-figure").first();
+  await expect(marked).toContainText("of 2");
+  await expect(
+    page.getByText("1 not required — left out of this event's percentage")
+  ).toBeVisible();
+
+  await row
+    .getByRole("button", { name: "Mark Priya Raghunathan-Villanueva required again" })
+    .click();
+  await expect(row).not.toContainText("Not required");
+  await expect(row.getByRole("button", { name: "Present", exact: true })).toBeVisible();
+  await expect(marked).toContainText("of 3");
+});
+
+/**
  * A secretary is program-wide, not section-scoped: the roll offers every
  * student regardless of section, and "Absent" takes a mark back by deleting
  * the record. Both halves are checked here because a section-scoping mistake

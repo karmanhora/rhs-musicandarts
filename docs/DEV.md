@@ -56,8 +56,10 @@ interface text. Nothing else may use `font-display`.
 3. **Colour means something.** Green is the product's own ink (primary actions,
 selection, present). Gold is the one attention colour (today, expiring things).
 The four attendance statuses — present / late / excused / absent — own their own
-tokens and are never used decoratively. Everything else is neutral: paper
-(`--cue-page`), panel, raised, line.
+tokens and are never used decoratively. "Not required" (20261210120000) is the
+one mark with no colour of its own: it says a student was not expected, which is
+not a judgement, so it uses the neutral raised/muted pair. Everything else is
+neutral: paper (`--cue-page`), panel, raised, line.
 4. **Motion explains, never decorates.** A sheet arriving, a pane swapping sides,
 a mark landing, a route change, a tab settling. Reduced motion is honoured both
 from the OS and from Account settings → Preferences.

@@ -55,6 +55,7 @@ const STATUS_FILTER_OPTIONS: { value: string; label: string }[] = [
   { value: "present", label: "Present" },
   { value: "late", label: "Late" },
   { value: "excused", label: "Excused" },
+  { value: "not_required", label: "Not required" },
   { value: "none", label: "No record" },
   { value: "absent", label: "Absent (recorded)" },
 ];
@@ -64,6 +65,7 @@ const REPORT_STATUS_OPTIONS: { value: string; label: string }[] = [
   { value: "present", label: "Present" },
   { value: "late", label: "Late" },
   { value: "excused", label: "Excused" },
+  { value: "not_required", label: "Not required" },
   { value: "not_recorded", label: "Not recorded" },
   { value: "absent", label: "Absent (recorded)" },
 ];
@@ -96,6 +98,8 @@ function statusChip(status: AttendanceStatus | "none" | null): string {
       return "bg-[var(--cue-late-bg)] text-[var(--cue-late)]";
     case "excused":
       return "bg-[var(--cue-excused-bg)] text-[var(--cue-excused)]";
+    case "not_required":
+      return "bg-[var(--cue-raised)] text-[var(--cue-muted)]";
     case "absent":
       return "bg-[var(--cue-absent-bg)] text-[var(--cue-absent)]";
     default:
@@ -394,7 +398,7 @@ export function RecordsScreen() {
         {tab === "history" ? (
           <section aria-label="Attendance change history" className="space-y-4">
             <div className="cue-card space-y-3 rounded-[var(--radius-panel)] p-4">
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 <Field label="Event">
                   <Select
                     aria-label="Filter history by event"
@@ -453,7 +457,7 @@ export function RecordsScreen() {
                     onChange={(e) => setDraftTo(e.target.value)}
                   />
                 </Field>
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid min-w-0 grid-cols-2 gap-3">
                   <Field label="Was">
                     <Select
                       aria-label="Filter history by previous status"
@@ -591,7 +595,7 @@ export function RecordsScreen() {
         {tab === "export" ? (
           <section aria-label="Attendance export" className="space-y-4">
             <div className="cue-card space-y-3 rounded-[var(--radius-panel)] p-4">
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 <Field label="Event">
                   <Select
                     aria-label="Filter report by event"
