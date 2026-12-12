@@ -82,6 +82,16 @@ These are references for hierarchy and feedback, not assets or copied layouts.
   action, and `ProgressRing` with a text value for percentages.
 - Use `Sheet` for focused mobile tasks. It supports Escape, focus containment,
   focus restoration, and touch drag dismissal.
+- `ConfirmSheet` may take children instead of a `body` sentence when a
+  confirmation needs a second deliberate act, and `confirmDisabled` keeps its
+  confirm control inert until that act is done. Account deletion is the only
+  flow that uses both: it asks for the word `DELETE`.
+- Three borrowed surfaces are styled by scoped classes, never by new tokens:
+  `.cue-submit-base` / `.cue-submit-plate` (the feedback form's submit, a plate
+  on a base), `.cue-ticket-*` (the live check-in code card: head, body, dashed
+  perforation, stub) and `.cue-danger-tile` (account deletion, the one control
+  that carries `--cue-absent`). Their sources, creators and MIT notices are in
+  [UIVERSE_COMPONENTS.md](UIVERSE_COMPONENTS.md).
 
 ## Accessibility
 
@@ -98,6 +108,29 @@ No gradients, glow effects, glass panels, emoji/stock illustrations, scattered
 music glyphs, filler welcome copy, or repeated generic feature tiles. The
 rehearsal identity comes from the names, schedule, live count, and condensed
 instrument-board typography.
+
+## 404 exception: one illustration
+
+`src/screens/NotFoundScreen.tsx` alone may carry an illustration. It is a
+deliberate exception to the "no stock illustrations, no scattered music glyphs"
+rule above, and it stays inside these limits:
+
+- **It carries no information.** The SVG is `aria-hidden`; the heading, the
+  sentence and the button say everything. The page reads and works without it.
+- **It is flat.** No gradient, glow, blur, glass or shadow, and no animation of
+  its own, so it needs no reduced-motion branch.
+- **Every colour is a token** (`--cue-panel`, `--cue-ink`, `--cue-leaf`,
+  `--cue-leaf-soft`, `--cue-gold`, `--cue-line-strong`), so the drawing follows
+  both themes and a program's palette. Gold is used as a colour, never as text on
+  a light surface.
+- **The concept is borrowed, the drawing is not.** The composition is an
+  adaptation of a Uiverse 404 (MIT, attributed in
+  [UIVERSE_COMPONENTS.md](UIVERSE_COMPONENTS.md)): one tilted card on a coloured
+  field, with confetti, rings, a squiggle, speed lines and crosshairs. The card
+  is a sheet of music, and the field is a plain leaf-green disc.
+- **It sits in the real routing.** Unknown addresses reach it from both the
+  signed-out tree and the signed-in shell; the signed-out tree lists the app's
+  own addresses so a scanned `/checkin?token=…` link still goes to sign-in.
 
 ## Loading-screen exception: one musical quote
 

@@ -217,7 +217,11 @@ const VARIANT_CLASS: Record<Variant, string> = {
     "hover:bg-[var(--cue-raised)] active:bg-[var(--cue-raised)] " +
     "disabled:hover:bg-transparent disabled:active:bg-transparent",
   danger:
-    "bg-[var(--cue-absent)] text-white shadow-[inset_0_1px_0_rgb(255_255_255/14%)] " +
+    // In dark mode `--cue-absent` is the *light* red, so white on it measures
+    // 1.9:1 — under AA. The paper tint is the readable pair there (7.9:1), and
+    // it is a token that already exists, not a second colour.
+    "bg-[var(--cue-absent)] text-white dark:text-[var(--cue-absent-bg)] " +
+    "shadow-[inset_0_1px_0_rgb(255_255_255/14%)] " +
     "hover:brightness-95 active:brightness-90 " +
     "disabled:hover:brightness-100 disabled:active:brightness-100",
   /**
@@ -1295,20 +1299,31 @@ export function ConfirmSheet({
   title,
   body,
   warning,
+  children,
   confirmLabel = "Confirm",
   tone = "danger",
   loading,
+  confirmDisabled,
   onConfirm,
   onCancel,
 }: {
   open: boolean;
   title: string;
-  body: string;
+  /** One sentence saying exactly what the confirm does. */
+  body?: string;
   /** An extra consequence to see before confirming, such as affected records. */
   warning?: ReactNode;
+  /**
+   * A confirmation that needs more than a press — a typed word, a choice. When
+   * given, it replaces the `body` paragraph, so the sentence and the control
+   * that satisfies it live together.
+   */
+  children?: ReactNode;
   confirmLabel?: string;
   tone?: Variant;
   loading?: boolean;
+  /** Keeps the confirm inert until the body says the condition is met. */
+  confirmDisabled?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 }) {
@@ -1322,14 +1337,20 @@ export function ConfirmSheet({
           <Button variant="secondary" block onClick={onCancel} disabled={loading}>
             Cancel
           </Button>
-          <Button variant={tone} block onClick={onConfirm} loading={loading}>
+          <Button
+            variant={tone}
+            block
+            onClick={onConfirm}
+            loading={loading}
+            disabled={confirmDisabled}
+          >
             {confirmLabel}
           </Button>
         </>
       }
     >
       {warning ? <div className="mb-3">{warning}</div> : null}
-      <p className="text-sm text-[var(--cue-muted)]">{body}</p>
+      {children ?? <p className="text-sm text-[var(--cue-muted)]">{body}</p>}
     </Sheet>
   );
 }

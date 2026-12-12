@@ -1833,6 +1833,159 @@ html.native-app nav * {
   }
 }
 
+/* --------------------------------------------------------------------------
+ * Uiverse-derived components
+ *
+ * Four pieces of the interface borrow their shape from Uiverse elements. Each
+ * one is MIT-licensed, is attributed in docs/UIVERSE_COMPONENTS.md, and keeps
+ * only the reference's *idea* — the palette, type and surfaces are this app's
+ * own tokens, because the design system allows no second palette, no gradient
+ * and no glow. Scoped class names, so nothing here reaches a screen that did
+ * not ask for it.
+ * ------------------------------------------------------------------------ */
+
+/*
+ * 1. The feedback form's submit (mi-series, "wicked-sloth-7"): a plate on a
+ * base, sitting at a slight angle. The press drops it onto its own shadow —
+ * that is the reference's whole idea, kept in the app's green rather than its
+ * mint, and it is the only movement the control makes.
+ */
+.cue-submit-base {
+  display: inline-flex;
+  max-width: 100%;
+  padding-bottom: 3px;
+  border-radius: calc(var(--radius-control) + 2px);
+  background: var(--cue-action);
+  box-shadow: 0 3px 0 var(--cue-forest);
+  transform: rotate(-2deg);
+  transition:
+    transform var(--motion-base) var(--ease-standard),
+    box-shadow var(--motion-base) var(--ease-standard);
+}
+
+.cue-submit-base:hover {
+  transform: rotate(0deg);
+}
+
+.cue-submit-base:active {
+  transform: rotate(0deg) translateY(3px);
+  box-shadow: 0 0 0 var(--cue-forest);
+}
+
+/* While the request is in flight the plate stops looking pressable: it keeps
+ * its shadow and no longer straightens or drops. */
+.cue-submit-base--inert,
+.cue-submit-base--inert:is(:hover, :active) {
+  transform: rotate(-1deg);
+}
+
+/* The plate is a real `Button`. Unlayered, so it wins over the variant
+ * utilities the component passes — the same mechanism `.safe-t` relies on. */
+.cue-submit-plate {
+  border: 2px solid var(--cue-green-deep);
+  background: var(--cue-panel);
+  color: var(--cue-ink);
+}
+
+/*
+ * 2. The live check-in ticket (zeeshan_2112, "shy-rattlesnake-3"): a head, a
+ * body, then a perforation that tears off a stub. The reference's purple neon
+ * and grid are gone; what is left is the structure that makes a card read as a
+ * ticket, over the panel surface every other card in the app uses.
+ */
+.cue-ticket-tear {
+  position: relative;
+  height: 14px;
+  overflow: hidden;
+}
+
+.cue-ticket-tear::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: 14px;
+  left: 14px;
+  border-top: 1px dashed var(--cue-line-strong);
+}
+
+/* The notches sit half outside the tear, which clips them into the punched
+ * half-circles a ticket has. A full circle would put pixels outside the card. */
+.cue-ticket-notch {
+  position: absolute;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  margin-top: -7px;
+  border: 1px solid var(--cue-line-strong);
+  border-radius: 9999px;
+  background: var(--cue-page);
+}
+
+.cue-ticket-notch--l {
+  left: -8px;
+}
+
+.cue-ticket-notch--r {
+  right: -8px;
+}
+
+/* The pass holder: gold border and gold tint, ink text — gold itself is too
+ * light to be the text on a panel (2.9:1). A long program name shortens with
+ * an ellipsis instead of pushing the card wide. */
+.cue-ticket-pill {
+  display: inline-block;
+  max-width: 60%;
+  overflow: hidden;
+  padding: 0.15rem 0.5rem;
+  border: 1px solid var(--cue-gold);
+  border-radius: 9999px;
+  background: var(--cue-gold-soft);
+  color: var(--cue-ink);
+  font-size: 0.6875rem;
+  font-weight: 650;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/*
+ * 3. Account deletion (ashif_6672, "ordinary-squid-32"): the reference's red
+ * pill, re-cut as a full-width tile so it reads as a different kind of action
+ * from every other row in Account settings. Red is the absent token — the app's
+ * own destructive colour — not the reference's #ef4444.
+ */
+.cue-danger-tile {
+  display: flex;
+  width: 100%;
+  min-height: 3.5rem;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem;
+  border: 1px solid color-mix(in srgb, var(--cue-absent) 36%, var(--cue-line));
+  border-left: 3px solid var(--cue-absent);
+  border-radius: var(--radius-panel);
+  background: color-mix(in srgb, var(--cue-absent) 7%, var(--cue-panel));
+  text-align: left;
+  transition: background-color var(--motion-base) var(--ease-standard);
+}
+
+.cue-danger-tile:hover {
+  background: color-mix(in srgb, var(--cue-absent) 13%, var(--cue-panel));
+}
+
+.cue-danger-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 9999px;
+  background: var(--cue-absent-bg);
+  color: var(--cue-absent);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .cue-stagger > *,
   .cue-pane,

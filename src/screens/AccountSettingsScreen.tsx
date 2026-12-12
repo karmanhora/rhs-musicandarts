@@ -611,6 +611,9 @@ function PreferencesTab() {
 /* Privacy & data                                                             */
 /* -------------------------------------------------------------------------- */
 
+/** The word somebody has to type before the account is deleted. */
+const DELETE_PHRASE = "DELETE";
+
 function PrivacyTab() {
   const app = usePrograms();
   const auth = useAuth();
@@ -619,8 +622,34 @@ function PrivacyTab() {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [typed, setTyped] = useState("");
+
+  /**
+   * Two deliberate acts, not one: open the confirmation, then type the word.
+   * Opening the sheet deletes nothing — nothing here can run until the confirm
+   * control is pressed, and that control stays inert until the word matches.
+   */
+  const canDelete = typed.trim().toUpperCase() === DELETE_PHRASE && !deleting;
+
+  function openConfirm() {
+    setTyped("");
+    setError(null);
+    setConfirmDelete(true);
+  }
+
+  function closeConfirm() {
+    // A request already on its way cannot be cancelled from here, so the sheet
+    // stays open and inert until the server answers.
+    if (deleting) return;
+    setConfirmDelete(false);
+    setTyped("");
+    setError(null);
+  }
 
   async function doDelete() {
+    // `canDelete` is false while a request is running, so a second press — or a
+    // stray double click before React has re-rendered — cannot submit twice.
+    if (!canDelete) return;
     setDeleting(true);
     setError(null);
     const { error: failure } = await auth.deleteAccount().catch((thrown: unknown) => ({
@@ -632,6 +661,7 @@ function PrivacyTab() {
       return;
     }
     setConfirmDelete(false);
+    setTyped("");
     toast.success("Your account has been deleted.");
   }
 
@@ -698,14 +728,23 @@ function PrivacyTab() {
             history is kept, de-identified, and any program where you are the only director is
             archived rather than deleted.
           </Alert>
-          {error ? <Alert tone="error">{error}</Alert> : null}
-          <Button
-            variant="danger"
-            icon={<Trash2 className="h-4 w-4" />}
-            onClick={() => setConfirmDelete(true)}
-          >
-            Delete my account
-          </Button>
+          {/* Deliberately not shaped like the rows above it: the destructive
+              action is the only one on this screen that looks like one (see
+              `.cue-danger-tile` in index.css). */}
+          <button type="button" onClick={openConfirm} className="cue-danger-tile">
+            <span className="cue-danger-icon" aria-hidden="true">
+              <Trash2 className="h-5 w-5" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[0.9375rem] font-semibold">Delete my account</span>
+              <span className="type-meta block">
+                Permanent — your sign-in and profile details are removed
+              </span>
+            </span>
+            <span aria-hidden="true" className="text-[var(--cue-absent)]">
+              &rsaquo;
+            </span>
+          </button>
           <p className="type-meta">
             Prefer to keep everything and just be removed from the roster? Ask your director to pause
             your membership instead — your attendance stays attributed to you.
@@ -716,12 +755,44 @@ function PrivacyTab() {
       <ConfirmSheet
         open={confirmDelete}
         title="Delete your account?"
-        body="This permanently deletes your sign-in account, removes you from all program rosters, and erases your profile details. Your past attendance stays in the records under “Deleted account.” Programs where you are the only director will be archived. This cannot be undone."
-        confirmLabel="Delete account"
+        confirmLabel="Delete my account"
         loading={deleting}
-        onCancel={() => setConfirmDelete(false)}
+        confirmDisabled={!canDelete}
+        onCancel={closeConfirm}
         onConfirm={() => void doDelete()}
-      />
+      >
+        <div className="space-y-3">
+          <Alert tone="warn">This cannot be undone, and there is no copy to restore.</Alert>
+          <p className="text-sm text-[var(--cue-muted)]">Deleting your account does all of this:</p>
+          <ul className="space-y-2 text-sm text-[var(--cue-muted)]">
+            <li>Deletes your sign-in account, so this email can no longer sign in.</li>
+            <li>Removes your name, picture and biography from your profile.</li>
+            <li>
+              Takes you off every program roster. Programs where you are the only director are
+              archived, not deleted.
+            </li>
+            <li>
+              Keeps the attendance already recorded, under “Deleted account”, so the
+              program&rsquo;s records stay accurate.
+            </li>
+          </ul>
+          {error ? <Alert tone="error">{error}</Alert> : null}
+          <Field
+            label={`Type ${DELETE_PHRASE} to confirm`}
+            hint="The button stays inactive until the word matches."
+          >
+            <Input
+              value={typed}
+              onChange={(event) => setTyped(event.target.value)}
+              placeholder={DELETE_PHRASE}
+              autoComplete="off"
+              autoCapitalize="characters"
+              spellCheck={false}
+              disabled={deleting}
+            />
+          </Field>
+        </div>
+      </ConfirmSheet>
 
       <p className="type-meta">
         Signed in to {app.program?.name ?? "this program"} as {auth.email ?? "—"}.

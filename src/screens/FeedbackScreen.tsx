@@ -329,15 +329,26 @@ export function FeedbackScreen() {
           ) : null}
 
           <div className="mt-5 flex flex-col gap-3 border-t-2 border-[var(--cue-ink)] pt-4 sm:flex-row sm:items-center">
-            <Button
-              type="submit"
-              size="lg"
-              loading={submitting}
-              icon={<Send className="h-4 w-4" />}
-              className="w-full sm:w-auto"
+            {/* The submit is a plate on a base, at a slight angle (see
+                `.cue-submit-base` in index.css). The `Button` inside is the
+                real control, so submitting, validation, `loading` and the
+                disabled state are unchanged; only the surface is borrowed. */}
+            <div
+              className={cn(
+                "cue-submit-base w-full sm:w-auto",
+                submitting && "cue-submit-base--inert"
+              )}
             >
-              Send feedback
-            </Button>
+              <Button
+                type="submit"
+                size="lg"
+                loading={submitting}
+                icon={<Send className="h-4 w-4" />}
+                className="cue-submit-plate w-full sm:w-auto"
+              >
+                Send feedback
+              </Button>
+            </div>
             <p className="type-meta min-w-0 flex-1">
               Nothing here is visible to other students, teachers or program
               administrators.

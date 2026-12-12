@@ -6,6 +6,7 @@ import { AppShell } from "./components/AppShell";
 import { Alert, Button } from "./components/ui";
 import { LoadingQuote, MusicLoader } from "./components/Splash";
 import { LegalScreen } from "./screens/LegalScreen";
+import { NotFoundScreen } from "./screens/NotFoundScreen";
 import { ProgramsProvider, usePrograms } from "./hooks/usePrograms";
 import { useAuth } from "./hooks/useAuth";
 import { PreferencesProvider } from "./hooks/usePreferences";
@@ -384,7 +385,9 @@ function ProgramRoutes() {
             </PermissionGate>
           }
         />
-        <Route path="*" element={<Navigate to="/" replace />} />
+        {/* An address the app does not own says so, inside the shell, so the
+            navigation is still there to leave by. */}
+        <Route path="*" element={<NotFoundScreen />} />
       </Route>
     </Routes>
   );

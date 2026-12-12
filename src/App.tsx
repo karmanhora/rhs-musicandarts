@@ -8,6 +8,35 @@ import SignedInApp from "./SignedInApp";
 import { WelcomeScreen } from "./screens/WelcomeScreen";
 import { AuthScreen } from "./screens/AuthScreen";
 import { LegalScreen } from "./screens/LegalScreen";
+import { NotFoundScreen } from "./screens/NotFoundScreen";
+
+/**
+ * The app's own addresses, as a signed-out visitor can reach them.
+ *
+ * A signed-out person who opens one of these — most importantly
+ * `/checkin?token=…` from a scanned code, which is the reason this list exists —
+ * goes to sign-in and comes back to where they were going. Any other path is a
+ * genuine 404, which is why this is a list rather than a catch-all.
+ */
+const SIGNED_OUT_APP_PATHS = [
+  "/join",
+  "/new-program",
+  "/teacher",
+  "/checkin",
+  "/calendar",
+  "/me",
+  "/attendance",
+  "/roster",
+  "/analytics",
+  "/absences",
+  "/records",
+  "/feedback",
+  "/settings",
+  "/setup",
+  "/roles",
+  "/invitations",
+  "/programs",
+];
 
 /**
  * Which tree the visitor gets: the public landing page, an auth screen, or the
@@ -115,7 +144,11 @@ function SessionRoutes() {
           scanned QR code — lands on sign-in, and the auth screen sends them on
           to where they were going once they are through.
         */}
-        <Route path="*" element={<AuthScreen mode="sign-in" />} />
+        {SIGNED_OUT_APP_PATHS.map((path) => (
+          <Route key={path} path={path} element={<AuthScreen mode="sign-in" />} />
+        ))}
+        {/* Anything else is not one of our addresses, and says so. */}
+        <Route path="*" element={<NotFoundScreen />} />
       </Routes>
     );
   }

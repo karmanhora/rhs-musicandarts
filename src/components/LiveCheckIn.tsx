@@ -430,31 +430,71 @@ export function LiveCheckIn({ event, onExit }: { event: EventRow; onExit: () => 
         <div className="cue-stagger grid items-start gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
           {/* --- the code itself --- */}
           {/* Keyed to the session: a refreshed code lands as a fresh arrival
-              instead of silently swapping pixels. */}
-          <Card key={session.token} className="flex flex-col items-center gap-5 py-5 sm:py-6">
-            {/* An expired code is not a code. It used to stay on screen at 25%
-                opacity, so a student could still scan a square that the server
-                would refuse; now the field itself says the code is over. The
-                white pad is the code's quiet zone — a dark page edge directly
-                against the modules is what makes a projected code fail to
-                decode. */}
-            {expired ? (
-              <ExpiredCode size="card" detail="Start a new one below." />
-            ) : (
-              <div
-                data-qr="live"
-                className="rounded-[var(--radius-control)] bg-white p-4 ring-1 ring-[var(--cue-line-strong)] sm:p-5"
-              >
-                <QRCodeSVG
-                  value={checkinUrl}
-                  size={256}
-                  level="M"
-                  fgColor="#173b28"
-                  bgColor="#ffffff"
-                  className="block h-auto w-full max-w-[16rem]"
-                />
-              </div>
-            )}
+              instead of silently swapping pixels.
+
+              It is shaped like a ticket (see `.cue-ticket-*` in index.css and
+              docs/UIVERSE_COMPONENTS.md): a head saying what the pass is for, a
+              body holding the code, a perforation, and a stub with the eight
+              characters a student types. The card, its white QR pad and the
+              session it shows are unchanged — only the arrangement is. */}
+          <Card key={session.token} className="cue-ticket p-0">
+            <div className="flex items-center justify-between gap-3 px-4 pt-3 pb-2">
+              <p className="type-label">Check-in code</p>
+              <span className="cue-ticket-pill">
+                {app.program?.short_name || app.program?.name || "Check-in"}
+              </span>
+            </div>
+
+            <div className="flex flex-col items-center gap-5 px-4 pt-2 pb-5">
+              {/* An expired code is not a code. It used to stay on screen at
+                  25% opacity, so a student could still scan a square that the
+                  server would refuse; now the field itself says the code is
+                  over. The white pad is the code's quiet zone — a dark page
+                  edge directly against the modules is what makes a projected
+                  code fail to decode. */}
+              {expired ? (
+                <ExpiredCode size="card" detail="Start a new one below." />
+              ) : (
+                <div
+                  data-qr="live"
+                  className="rounded-[var(--radius-control)] bg-white p-4 ring-1 ring-[var(--cue-line-strong)] sm:p-5"
+                >
+                  <QRCodeSVG
+                    value={checkinUrl}
+                    size={256}
+                    level="M"
+                    fgColor="#173b28"
+                    bgColor="#ffffff"
+                    className="block h-auto w-full max-w-[16rem]"
+                  />
+                </div>
+              )}
+
+              {expired ? (
+                <Alert tone="warn">Code expired — get a fresh one.</Alert>
+              ) : (
+                <div className="flex items-center gap-4">
+                  <ProgressRing value={ringPct} size={64} stroke={7}>
+                    <span className="font-mono text-xs font-bold">{mmss(session.expires_at!, nowMs)}</span>
+                  </ProgressRing>
+                  <div className="text-left">
+                    <p className={cn("text-sm font-semibold", expiringSoon && "text-[var(--cue-late)]")}>
+                      {expiringSoon ? "Refresh soon" : "Live for"} {mmss(session.expires_at!, nowMs)}
+                    </p>
+                    <p className="type-meta">
+                      {checkedIn.length} of {students.length} checked in
+                    </p>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* The tear: everything above is the code, everything below is the
+                stub you read out loud. */}
+            <div className="cue-ticket-tear w-full" aria-hidden="true">
+              <span className="cue-ticket-notch cue-ticket-notch--l" />
+              <span className="cue-ticket-notch cue-ticket-notch--r" />
+            </div>
 
             {/* The code is one unbreakable token, so its size is the only thing
                 that keeps it inside the card. Eight characters at 3rem measure
@@ -462,7 +502,7 @@ export function LiveCheckIn({ event, onExit }: { event: EventRow; onExit: () => 
                 measured 408px and the neighbouring column covered its last
                 character. Keep the sizes in step with the test in
                 `e2e/qa-guard.spec.ts` that measures this box. */}
-            <div className="w-full min-w-0 text-center">
+            <div className="flex w-full min-w-0 flex-col items-center px-4 pt-2 pb-5 text-center">
               <p className="type-label">Or type this code</p>
               <p
                 className={cn(
@@ -472,41 +512,17 @@ export function LiveCheckIn({ event, onExit }: { event: EventRow; onExit: () => 
               >
                 {session.entry_code}
               </p>
+              <Button
+                variant={expired ? "primary" : "ghost"}
+                size="sm"
+                className="mt-2"
+                loading={busy}
+                onClick={() => void start()}
+                icon={<RefreshCw className="h-4 w-4" />}
+              >
+                New code
+              </Button>
             </div>
-
-            {expired ? (
-              <div className="flex flex-col items-center gap-2">
-                <Alert tone="warn">Code expired — get a fresh one.</Alert>
-                <Button loading={busy} onClick={() => void start()} icon={<RefreshCw className="h-4 w-4" />}>
-                  New code
-                </Button>
-              </div>
-            ) : (
-              <div className="flex items-center gap-4">
-                <ProgressRing value={ringPct} size={64} stroke={7}>
-                  <span className="font-mono text-xs font-bold">{mmss(session.expires_at!, nowMs)}</span>
-                </ProgressRing>
-                <div className="text-left">
-                  <p className={cn("text-sm font-semibold", expiringSoon && "text-[var(--cue-late)]")}>
-                    {expiringSoon ? "Refresh soon" : "Live for"} {mmss(session.expires_at!, nowMs)}
-                  </p>
-                  <p className="type-meta">
-                    {checkedIn.length} of {students.length} checked in
-                  </p>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="mt-1 -ml-3"
-                    loading={busy}
-                    onClick={() => void start()}
-                    icon={<RefreshCw className="h-4 w-4" />}
-                  >
-                    New code
-                  </Button>
-                </div>
-              </div>
-            )}
-
           </Card>
 
           <div className="space-y-4">
