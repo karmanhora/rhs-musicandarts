@@ -103,10 +103,20 @@ test.describe("public pages", () => {
   }
 
   for (const width of [320, 360, 390]) {
-    test(`auth and legal pages have no horizontal overflow at ${width}px`, async ({ page }) => {
+    test(`auth, legal and 404 pages have no horizontal overflow at ${width}px`, async ({ page }) => {
       await installMocks(page);
       await page.setViewportSize({ width, height: 780 });
-      for (const path of ["/sign-in", "/sign-up", "/forgot-password", "/privacy", "/terms", "/license"]) {
+      // `/no-such-page` is the 404 a signed-out visitor sees: the same screen
+      // renders standalone here and inside the shell below.
+      for (const path of [
+        "/sign-in",
+        "/sign-up",
+        "/forgot-password",
+        "/privacy",
+        "/terms",
+        "/license",
+        "/no-such-page",
+      ]) {
         await page.goto(path);
         await expect(page.locator("main, h1").first()).toBeVisible();
         const result = await measureOverflow(page);
@@ -158,6 +168,16 @@ test.describe("public pages", () => {
     await expect(
       page.getByRole("heading", { level: 1, name: "Copyright & Licensing" })
     ).toBeVisible();
+  });
+
+  test("an unknown address opens the 404 with a way home", async ({ page }) => {
+    await installMocks(page);
+    await page.goto("/no-such-page");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(/in the score/i);
+    await expect(page.getByRole("link", { name: "Back to the home page" })).toHaveAttribute(
+      "href",
+      "/"
+    );
   });
 
   test("the landing footer carries the notice and opens the licence page", async ({ page }) => {
@@ -219,6 +239,9 @@ test.describe("signed-in screens", () => {
     "/join",
     "/new-program",
     "/teacher",
+    // The 404 renders inside this shell, so it is measured like every other
+    // screen at every width rather than trusted because it is "just" an error.
+    "/no-such-page",
   ];
 
   test("the signed-in account sheet carries the notice and licence link", async ({ page }) => {
@@ -239,6 +262,20 @@ test.describe("signed-in screens", () => {
     await link.click();
     await expect(
       page.getByRole("heading", { level: 1, name: "Copyright & Licensing" })
+    ).toBeVisible();
+  });
+
+  test("an unknown address still shows the 404 inside the app shell", async ({ page }) => {
+    await installMocks(page, true);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/no-such-page");
+    await page.waitForTimeout(2200);
+    // It says so rather than redirecting: the address the person typed stays.
+    await expect(page).toHaveURL(/\/no-such-page$/);
+    await expect(page.getByRole("heading", { level: 1 })).toContainText(/in the score/i);
+    await expect(
+      page.getByRole("navigation", { name: "Main navigation" }).last(),
+      "the 404 lost the navigation that leaves it"
     ).toBeVisible();
   });
 
@@ -554,6 +591,17 @@ test.describe("open surfaces", () => {
       route: "/calendar",
       open: (page: Page) => page.getByRole("button", { name: /add event/i }).first().click(),
     },
+    {
+      // The deletion sheet is taller than any other surface on a phone, and it
+      // carries a scrollable list of consequences: the containment probe is what
+      // keeps its footer inside the panel at every size.
+      name: "account deletion",
+      route: "/settings",
+      open: async (page: Page) => {
+        await page.getByRole("tab", { name: "Privacy" }).click();
+        await page.getByRole("button", { name: /delete my account/i }).click();
+      },
+    },
   ];
 
   for (const surface of SURFACES) {
@@ -585,6 +633,42 @@ test.describe("open surfaces", () => {
       });
     }
   }
+});
+
+/*
+ * The one surface where a mis-click cannot be undone, so its safety is checked
+ * rather than assumed: opening the sheet sends nothing, and the confirm control
+ * stays inert until the word is typed.
+ */
+test.describe("account deletion sheet", () => {
+  test.setTimeout(300_000);
+
+  test("opening it deletes nothing, and the confirm waits for the word", async ({ page }) => {
+    let deletes = 0;
+    await installMocks(page, true);
+    // The function the real button calls. It must never arrive while the sheet is
+    // only being looked at.
+    await page.route(`${SUPABASE_HOST}/functions/v1/delete-account`, (route) => {
+      deletes += 1;
+      return route.fulfill({ status: 500, body: "the sheet must not call this" });
+    });
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/settings");
+    await page.waitForTimeout(2200);
+    await page.getByRole("tab", { name: "Privacy" }).click();
+    await page.getByRole("button", { name: /delete my account/i }).click();
+
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    const confirm = dialog.getByRole("button", { name: "Delete my account" });
+    await expect(confirm).toBeDisabled();
+    expect(deletes, "opening the sheet sent a delete request").toBe(0);
+
+    await dialog.getByLabel(/type DELETE to confirm/i).fill("DELETE");
+    await expect(confirm).toBeEnabled();
+    expect(deletes, "typing the word sent a delete request").toBe(0);
+  });
 });
 
 test.describe("control internals", () => {
