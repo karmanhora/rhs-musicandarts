@@ -511,6 +511,64 @@ test.describe("signed-in screens", () => {
   });
 });
 
+test.describe("sign-out handoff", () => {
+  async function openAccountSheet(page: Page) {
+    await installMocks(page, true);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/settings");
+    await page.getByRole("button", { name: /your account/i }).click({ timeout: 20_000 });
+    const sheet = page.getByRole("dialog");
+    await expect(sheet).toBeVisible();
+    return sheet;
+  }
+
+  test("lands on the intro page and clears the veil", async ({ page }) => {
+    const sheet = await openAccountSheet(page);
+    await sheet.getByRole("button", { name: "Sign out", exact: true }).click();
+
+    const veil = page.locator(".signout-breath");
+    await expect(veil).toBeVisible();
+    await expect(page).toHaveURL("/");
+    await expect(page.locator(".welcome-landing")).toBeVisible();
+    await expect(veil).toHaveCount(0, { timeout: 5_000 });
+    await expect(page.locator(".welcome-notice")).toBeVisible();
+  });
+
+  test("reduced motion skips the veil", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const sheet = await openAccountSheet(page);
+
+    // A count after the landing can miss a veil that flashed. Watch every
+    // insertion instead, so "skipped" means it never existed.
+    await page.evaluate(() => {
+      const probe = window as unknown as { __sawSignOutVeil?: boolean };
+      probe.__sawSignOutVeil = false;
+      new MutationObserver((records) => {
+        for (const record of records) {
+          for (const node of record.addedNodes) {
+            if (!(node instanceof Element)) continue;
+            if (
+              node.classList.contains("signout-breath") ||
+              node.querySelector(".signout-breath")
+            ) {
+              probe.__sawSignOutVeil = true;
+            }
+          }
+        }
+      }).observe(document.documentElement, { childList: true, subtree: true });
+    });
+
+    await sheet.getByRole("button", { name: "Sign out", exact: true }).click();
+    await expect(page).toHaveURL("/");
+    await expect(page.locator(".welcome-landing")).toBeVisible();
+    await expect(page.locator(".signout-breath")).toHaveCount(0);
+    const sawVeil = await page.evaluate(
+      () => (window as unknown as { __sawSignOutVeil?: boolean }).__sawSignOutVeil
+    );
+    expect(sawVeil).toBe(false);
+  });
+});
+
 /*
  * The class of defect the page-level probes cannot see.
  *
