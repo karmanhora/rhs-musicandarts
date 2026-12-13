@@ -1241,6 +1241,117 @@ html.native-app nav * {
   }
 }
 
+/* The full-screen splash uses the title card's wordmark, written on with the
+ * same pen mask and gold gradient. The intro package keeps its own copy; this
+ * one is driven by mount time rather than the video clock. */
+.loading-title {
+  --reveal: 0%;
+  display: flex;
+  max-width: 100%;
+  justify-content: center;
+  text-align: center;
+}
+
+.loading-title-inner {
+  position: relative;
+  display: inline-block;
+}
+
+.loading-title-text {
+  display: inline-block;
+  margin: 0;
+  padding: 0.2em 0.3em;
+  font-family: 'Great Vibes', 'Snell Roundhand', 'Apple Chancery', cursive;
+  font-weight: 400;
+  font-size: clamp(2.4rem, 9vw, 4.5rem);
+  line-height: 1.05;
+  white-space: nowrap;
+  -webkit-mask-image: linear-gradient(
+    90deg,
+    #000 calc(var(--reveal) - 10%),
+    transparent var(--reveal)
+  );
+  mask-image: linear-gradient(
+    90deg,
+    #000 calc(var(--reveal) - 10%),
+    transparent var(--reveal)
+  );
+}
+
+.loading-title.is-done .loading-title-text {
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
+.loading-title-letter {
+  display: inline-block;
+  padding: 0.28em 0.22em;
+  margin: -0.28em -0.22em;
+  background: linear-gradient(180deg, #fff3c6 0%, #f0cd78 45%, #c4902f 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+  filter: drop-shadow(0 0 5px rgb(255 196 90 / 35%));
+}
+
+.loading-title-note {
+  width: 0.7em;
+  height: 0.88em;
+  padding: 0;
+  margin: 0 0.07em 0 0.03em;
+  vertical-align: -0.07em;
+  background: none;
+  -webkit-text-fill-color: initial;
+}
+
+.loading-title-note svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.loading-title-space {
+  display: inline-block;
+  width: 0.28em;
+}
+
+.loading-title-pen {
+  position: absolute;
+  left: calc(min(100%, var(--reveal)) - 6%);
+  top: 58%;
+  width: 14px;
+  height: 14px;
+  margin: -7px;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    #fff8dc 0 25%,
+    rgb(255 214 120 / 90%) 45%,
+    rgb(255 190 80 / 0%) 72%
+  );
+  box-shadow: 0 0 22px 8px rgb(255 200 100 / 55%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .loading-title.is-done .loading-title-text {
+    animation: loading-title-float 7s ease-in-out infinite;
+  }
+}
+
+@keyframes loading-title-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-7px);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
