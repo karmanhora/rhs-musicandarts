@@ -146,13 +146,13 @@ inside these limits:
 - **Picked once per mount, never on a timer.** Text does not move under a
   reader's eyes, and being random is decoration rather than information —
   nothing in the product depends on which line appears.
-- **No motion of its own,** so it needs no reduced-motion branch; the title
-  above it is the only thing that moves. Both loading surfaces use the title
-  card's wordmark: "RHS Attendance" writes on with the same pen mask as the
-  opening title, then drifts 7px over 7s. The `Splash` uses the intro's gold
-  gradient on the brand panel; the `RouteSkeleton` uses solid `--cue-green` on
-  the page, where it keeps AA contrast in both themes. Reduced motion starts
-  the title fully written and still.
+- **No motion of its own,** so it needs no reduced-motion branch; the title's
+  glow is the only response. Both loading surfaces use the title card's
+  wordmark. The title is fully visible on the first paint: it has no pen reveal
+  and no drift. A soft glow sits on the letters and brightens on hover or
+  touch. The `Splash` uses the intro's gold gradient on the brand panel; the
+  `RouteSkeleton` uses solid `--cue-green` on the page, where it keeps AA
+  contrast in both themes.
 - **It holds AA contrast on both surfaces:** 8.88:1 for the sentence and
   5.55–6.17:1 for the gold attribution on the green splash, 6.05–9.36:1 and
   4.81–9.12:1 on the app's page, in light and dark (measured on the rendered

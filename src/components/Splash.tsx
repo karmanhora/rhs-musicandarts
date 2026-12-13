@@ -1,14 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { pickMusicQuote } from "../lib/quotes";
 import { cn, StaffMotif } from "./ui";
 
 const SPLASH_TITLE = "RHS Attendance";
 const SPLASH_NOTE_INDEX = SPLASH_TITLE.indexOf("H");
-const WRITE_MS = 1500;
-
-const prefersReducedMotion = () =>
-  typeof window !== "undefined" &&
-  !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
 /** The title card's beamed-note "H", shared by both loading titles. */
 function LoadingBeamedNotes() {
@@ -52,62 +47,32 @@ function LoadingBeamedNotes() {
 }
 
 /**
- * The title card's wordmark, written on like the opening title.
+ * The title card's wordmark, always visible on a loading screen.
  *
- * The pen reveal is the same gesture as `IntroVideo`: a mask sweeps left to
- * right, and a small gold light follows it. There is no video clock to drive
- * it, so it runs once on mount. Reduced motion starts with the finished title
- * and no drift.
+ * The opening title writes itself on with a pen. A loading screen can leave
+ * before that finishes, so this copy has no reveal and no drift: the title is
+ * complete on the first paint. A soft glow keeps it alive at rest and
+ * brightens under a pointer or a finger.
  *
- * The brand tone is the gold wordmark on the green splash. The page tone is
- * solid `--cue-green`, so it keeps AA contrast on the app's page in both
- * themes; the pen and the motion are the same.
+ * The brand tone is gold on the green splash. The page tone is solid
+ * `--cue-green`, so it keeps AA contrast on the app's page in both themes.
  */
-export function LoadingTitle({
-  tone = "brand",
-  writeMs = WRITE_MS,
-}: {
-  tone?: "brand" | "page";
-  /** The native opening is shorter, so its write finishes before it fades. */
-  writeMs?: number;
-}) {
-  const [done, setDone] = useState(() => prefersReducedMotion());
+export function LoadingTitle({ tone = "brand" }: { tone?: "brand" | "page" }) {
   const page = tone === "page";
-  const titleRef = useRef<HTMLDivElement>(null);
-  const penRef = useRef<HTMLSpanElement>(null);
-
-  useEffect(() => {
-    if (prefersReducedMotion()) return undefined;
-
-    let raf = 0;
-    const start = performance.now();
-    const tick = (now: number) => {
-      const t = Math.min(1, (now - start) / writeMs);
-      const eased = t * t * (3 - 2 * t);
-      titleRef.current?.style.setProperty("--reveal", `${(eased * 112).toFixed(2)}%`);
-
-      const pen = penRef.current;
-      if (pen) {
-        pen.style.opacity = t > 0 && t < 1 ? "1" : "0";
-        pen.style.top = `${58 + Math.sin(t * 38) * 14 + Math.sin(t * 17) * 9}%`;
-      }
-
-      if (t < 1) {
-        raf = requestAnimationFrame(tick);
-      } else {
-        setDone(true);
-      }
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [writeMs]);
+  const [lit, setLit] = useState(false);
+  const clear = () => setLit(false);
 
   return (
     <div
       className={`loading-title${page ? " loading-title--page" : ""}${
-        done ? " is-done" : ""
+        lit ? " is-lit" : ""
       }`}
-      ref={titleRef}
+      onPointerDown={(event) => {
+        if (event.pointerType !== "mouse") setLit(true);
+      }}
+      onPointerUp={clear}
+      onPointerLeave={clear}
+      onPointerCancel={clear}
     >
       <div className="loading-title-inner">
         <h1 className="loading-title-text" aria-label={SPLASH_TITLE}>
@@ -131,7 +96,6 @@ export function LoadingTitle({
             )
           )}
         </h1>
-        <span className="loading-title-pen" ref={penRef} aria-hidden="true" />
       </div>
     </div>
   );
@@ -148,8 +112,8 @@ export function LoadingTitle({
  * attribution, so switching between a short line and a long one does not jog
  * the logo above it.
  *
- * No animation: it is text on a loading screen, and the loading title beside
- * it is already moving. It therefore needs no reduced-motion branch.
+ * No animation: it is text on a loading screen. The title's glow is the only
+ * response, so the quote needs no reduced-motion branch.
  */
 export function LoadingQuote({
   tone = "onBrand",
@@ -192,8 +156,8 @@ export function LoadingQuote({
  *
  * iOS cannot animate its launch storyboard, so the first thing the app can own
  * is this short branded handoff once the web view is alive. It uses the same
- * title and staff motif as the in-app loading surfaces, with a shorter write
- * so the title finishes before the handoff fades.
+ * title and staff motif as the in-app loading surfaces. The title is visible
+ * at once, so the short handoff always shows it.
  */
 export function NativeOpeningScreen({ leaving = false }: { leaving?: boolean }) {
   return (
@@ -217,7 +181,7 @@ export function NativeOpeningScreen({ leaving = false }: { leaving?: boolean }) 
           </p>
         </div>
         {/* The overlay already has the status role and its own label. */}
-        <LoadingTitle writeMs={1000} />
+        <LoadingTitle />
         <LoadingQuote className="mt-1 max-w-xs" />
       </div>
     </div>

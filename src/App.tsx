@@ -55,8 +55,8 @@ export default function App() {
 
   useEffect(() => {
     if (!nativeApp) return;
-    // Hold long enough to see the title write on and read the opening line,
-    // then fade rather than cut.
+    // Hold long enough to see the title and read the opening line, then fade
+    // rather than cut.
     const leaveTimer = window.setTimeout(() => setOpeningLeaving(true), 1200);
     const hideTimer = window.setTimeout(() => setOpening(false), 1380);
     return () => {
