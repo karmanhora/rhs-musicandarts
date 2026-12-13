@@ -15,7 +15,8 @@
     "cap:ios": "npx cap open ios",
     "check:headers": "node scripts/dev/check_security_headers.mjs",
     "test:e2e": "playwright test",
-    "test:qa": "playwright test --project=chromium"
+    "test:qa": "playwright test --project=chromium",
+    "test:qa:phone": "playwright test e2e/qa-guard.spec.ts -g \"first phone screen\" --project=chromium --project=webkit"
   },
   "//browserslist": "The support floor this app is built, styled and tested against. browserslist drives the CSS/JS lowering tools; docs/BROWSER_SUPPORT.md states the honest minimum for each feature, which is sometimes *higher* than this list — see there before adding one.",
   "browserslist": [
