@@ -200,6 +200,58 @@ test.describe("public pages", () => {
     }
   });
 
+  test("the copyright and legal links are fully inside the first phone screen", async ({ page }) => {
+    await installMocks(page);
+    // 390 × 664 is the iPhone 13 Safari viewport. The taller 844 test above
+    // passed even when the notice sat exactly below the fold.
+    await page.setViewportSize({ width: 390, height: 664 });
+    await page.goto("/");
+    await expect(page.locator(".welcome-notice")).toBeVisible();
+
+    const result = await page.evaluate(() => {
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const elements = Array.from(
+        document.querySelectorAll<HTMLElement>(".welcome-notice p, .welcome-notice a")
+      );
+      const boxes = elements.map((el) => {
+        const rect = el.getBoundingClientRect();
+        return {
+          text: el.textContent?.trim() ?? "",
+          top: rect.top,
+          right: rect.right,
+          bottom: rect.bottom,
+          left: rect.left,
+        };
+      });
+      return {
+        vw,
+        vh,
+        scrollY: window.scrollY,
+        boxes,
+        outside: boxes.filter(
+          (box) =>
+            box.top < 0 ||
+            box.left < 0 ||
+            box.bottom > vh + 0.5 ||
+            box.right > vw + 0.5
+        ),
+      };
+    });
+
+    expect(result.boxes).toHaveLength(4);
+    expect(result.boxes.map((box) => box.text)).toEqual(
+      expect.arrayContaining([
+        "© 2026 Karman Hora. All Rights Reserved.",
+        "Privacy Policy",
+        "Terms of Use",
+        "Copyright & Licensing",
+      ])
+    );
+    expect(result.scrollY).toBe(0);
+    expect(result.outside, JSON.stringify(result, null, 2)).toEqual([]);
+  });
+
   test("every visible control meets the 44px tap target and 8px gap rule", async ({ page }) => {
     await installMocks(page);
     await page.setViewportSize({ width: 390, height: 844 });
