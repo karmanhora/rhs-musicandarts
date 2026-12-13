@@ -16,6 +16,7 @@ import { TeacherVerification } from "../components/TeacherVerification";
 import { createProgramInGroup } from "../lib/rpc";
 import { usePrograms } from "../hooks/usePrograms";
 import { useAuth } from "../hooks/useAuth";
+import posthog from "../lib/posthog";
 import { APP_NAME, ORG_NAME } from "../lib/constants";
 
 /**
@@ -104,6 +105,12 @@ export function NewProgramScreen({ standalone = false }: { standalone?: boolean 
       setError(result?.message ?? "Could not create the program — try again.");
       return;
     }
+
+    posthog.capture("program_created", {
+      program_id: result.program_id ?? null,
+      group_id: groupId,
+      instrument_count: instruments.length,
+    });
 
     // Land in the program they just made (not the one they happened to be in),
     // then open the guided setup: the join code, the sections, and how their own

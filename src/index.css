@@ -1974,6 +1974,23 @@ html.native-app nav * {
   background-color: rgb(var(--cue-house-dark));
 }
 
+/* On a phone the fine print must be visible on the first screen, above
+ * Safari's bottom bar. The card gives up exactly the notice's height; tablet
+ * and desktop keep the full-screen card with the notice below it. */
+@media (max-width: 640px) {
+  .welcome-landing {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+    min-height: 100svh;
+  }
+
+  .welcome-landing .iv {
+    height: auto;
+    flex: 1 1 auto;
+  }
+}
+
 .welcome-notice {
   display: flex;
   flex-wrap: wrap;

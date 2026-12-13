@@ -1,7 +1,7 @@
 # Privacy Policy
 
-**Effective date:** October 18, 2026
-**Last updated:** October 18, 2026
+**Effective date:** December 9, 2026
+**Last updated:** December 9, 2026
 
 This is the published text of the policy served at
 [`/privacy`](https://rhsattendance.org/privacy) (`src/screens/LegalScreen.tsx`).
@@ -67,6 +67,12 @@ We collect the information needed to run attendance for a program:
   attempts and join-code attempts (join-code attempts include an IP address),
   plus standard request logs kept by our hosting and database providers, which
   may include IP address, browser type, and timestamps.
+- **Analytics and error data:** the pages you open (with anything after `?` or
+  `#` removed), the actions described in this policy — for example, a check-in
+  (including whether it was late), an absence request or decision, or a staff
+  attendance change — error reports, and technical
+  information such as browser type, device type, and IP address. A signed-in
+  account is identified only by an internal account ID, never by name or email.
 
 ## 4. Google Sign-In and Google Calendar
 
@@ -107,6 +113,8 @@ should connect only a calendar approved for public sharing.
   emails you can turn off.
 - To keep the App secure and working: preventing abuse, limiting repeated failed
   attempts, troubleshooting errors, and maintaining audit records.
+- To understand which features are used and to find and fix errors. This analytics
+  data is not used for advertising or to build advertising profiles.
 
 ## 6. Who can see your information
 
@@ -127,15 +135,25 @@ checks), not only by which screen you open. Within a program:
 ## 7. Service providers and sharing
 
 We do not sell personal information, show targeted advertising, build advertising
-profiles, or share information with data brokers. We do not use third-party
-analytics or advertising services. Information is shared only with the providers
-needed to run the App, and with the school as described below:
+profiles, or share information with data brokers. We use one analytics and
+error-tracking service, PostHog, to understand how the App is used and to find
+errors. It is not used for advertising, and it does not receive your name, email
+address, password, or the text of staff notes. Information is shared only with
+the providers needed to run the App, and with the school as described below:
 
 - **Supabase** provides the database, authentication, file storage for profile
   pictures, and server functions. It processes the information described in this
   policy on our behalf.
 - **Vercel** hosts the website and serves its files. Its request logs may contain
   technical information such as IP address and the page requested.
+- **PostHog** provides product analytics and error tracking. It receives the
+  pages you open (with anything after `?` or `#` removed), the actions described in this
+  policy (for example, a check-in that records lateness, an absence request or
+  decision, or a staff attendance change), internal program and event identifiers, error reports, and technical
+  information such as browser type, device type, and IP address, from which an
+  approximate location may be derived. A signed-in account is identified by an
+  internal account ID only. Session replay, automatic capture of clicks and typing,
+  and surveys are turned off.
 - **Resend** delivers email — account confirmation, password reset, invitations,
   and optional event emails — through Supabase Auth and the App's server
   functions. It processes recipients' email addresses and the content of those
@@ -179,7 +197,11 @@ Invitations that are never accepted are removed by a maintenance cleanup, and
 program staff can cancel one directly. Check-in sessions and their codes expire after a few minutes. Security and request logs
 are kept only as long as needed for abuse prevention, troubleshooting, and
 provider operations; we do not currently apply a fixed deletion period to them.
-Our providers may keep backups for the period their plans specify.
+Our providers may keep backups for the period their plans specify. Analytics
+events, including error reports, are kept in PostHog for the retention period of
+its current plan (one year on the Free plan, two years on a paid plan). PostHog
+does not create a person profile for you; analytics events are linked only by the
+internal account ID.
 
 ## 10. Account deletion and your privacy choices
 
@@ -196,6 +218,8 @@ to or correction of information, contact
 record, your school's records office handles inspection and correction requests
 under the district's records policy (LWSD Policy 3231); we will forward a request
 we receive to the program or school.
+
+You can ask us to delete the analytics events linked to your account.
 
 ## 11. Children and student information
 
@@ -214,11 +238,22 @@ policy will be updated before that use.
 
 ## 12. Cookies, local storage, and sessions
 
-The App does not use advertising or analytics cookies and does not track you
-across other websites. To keep you signed in, it stores your Supabase Auth session
-in your browser's local storage; signing out removes it from that browser. During
-sign-in, the authentication service may keep short-lived values needed to
-complete the flow.
+The App does not use advertising cookies. It uses PostHog, a product-analytics
+and error-tracking service. PostHog keeps a random identifier in memory for the
+current page, not in a cookie or in your browser's local storage, and the App
+does not track you across other websites.
+PostHog receives the page path with anything after `?` or `#` removed (so a
+check-in code in a link is not sent), the actions described in this policy,
+internal program and
+event identifiers, error reports, and technical information such as browser type,
+device type, and IP address, from which an approximate location may be derived.
+It does not receive your name, email address, password, or the text of staff
+notes. Session replay, automatic capture of clicks and typing, and surveys are
+off.
+
+To keep you signed in, the App stores your Supabase Auth session in your browser's
+local storage; signing out removes it from that browser. During sign-in, the
+authentication service may keep short-lived values needed to complete the flow.
 
 Google's sign-in pages are operated by Google and may use Google's own cookies
 under Google's privacy policy. Our hosting and database providers keep standard

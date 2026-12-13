@@ -25,6 +25,7 @@ import { useAuth } from "../hooks/useAuth";
 import { submitFeedback } from "../lib/rpc";
 import { FEEDBACK_CATEGORIES } from "../lib/constants";
 import type { FeedbackCategory } from "../lib/types";
+import posthog from "../lib/posthog";
 
 /** Must agree with the table's own limits in migration 20261108150000. */
 const MAX_MESSAGE = 4000;
@@ -123,6 +124,12 @@ export function FeedbackScreen() {
       );
       return;
     }
+
+    posthog.capture("feedback_submitted", {
+      category,
+      message_length: message.trim().length,
+      has_affected_feature: affected.trim().length > 0,
+    });
 
     setSent(true);
     setCategory(null);

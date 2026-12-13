@@ -191,7 +191,10 @@ One line sits under the card: the copyright, then Privacy Policy, Terms of Use
 and Copyright & Licensing. It is on the same near-black house as the card, in
 both themes, and it is the only other element on the page. The notices must stay
 one tap from the front door
-([privacy/WEBSITE_LEGAL_CHANGES.md](privacy/WEBSITE_LEGAL_CHANGES.md)).
+([privacy/WEBSITE_LEGAL_CHANGES.md](privacy/WEBSITE_LEGAL_CHANGES.md)). On a
+phone (640px and under) the card gives up the notice's height, so the copyright
+and links sit on the first screen above Safari's bottom bar. Tablet and desktop
+keep the full-height card with the line below it.
 
 That keeps the exception narrow: the title card is the only screen allowed to
 play footage, and no image appears outside it. Two house colours remain in

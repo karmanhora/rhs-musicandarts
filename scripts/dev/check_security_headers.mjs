@@ -143,18 +143,21 @@ if ((directives.get("frame-ancestors") ?? []).join(" ") !== "'none'") {
   fail("frame-ancestors and X-Frame-Options disagree");
 }
 
-// Only the app origin, Supabase (REST, Auth, Storage, Edge Functions, Realtime)
-// and its WebSocket should be reachable as a connection target.
+// Only the app origin, Supabase (REST, Auth, Storage, Edge Functions, Realtime),
+// its WebSocket, and PostHog (ingestion + remote config) may be connection targets.
 const connect = (directives.get("connect-src") ?? []).slice().sort();
 const expectedConnect = [
   "'self'",
   "https://sjiswrvhrnrxkrfhfjrp.supabase.co",
   "wss://sjiswrvhrnrxkrfhfjrp.supabase.co",
+  // PostHog analytics: ingestion + the assets host for remote config.
+  "https://us.i.posthog.com",
+  "https://us-assets.i.posthog.com",
 ].sort();
 if (connect.join(" ") !== expectedConnect.join(" ")) {
   fail(`CSP connect-src is "${connect.join(" ")}", expected "${expectedConnect.join(" ")}"`);
 } else {
-  pass("CSP connect-src (self + the production Supabase project, HTTPS and WSS)");
+  pass("CSP connect-src (self + production Supabase + PostHog ingestion/assets)");
 }
 
 // A wildcard somewhere other than the image allowlist would make the policy
@@ -164,6 +167,19 @@ for (const name of ["default-src", "script-src", "style-src", "connect-src", "fr
   if (sources.includes("*") || sources.includes("https:") || sources.includes("http:")) {
     fail(`CSP ${name} contains a wildcard or scheme-wide source: ${sources.join(" ")}`);
   }
+}
+
+// PostHog is connection-only here: session replay and surveys are off in
+// `src/lib/posthog.ts`. A PostHog script source or a blob worker would mean one
+// of them was turned back on without a privacy review and a CSP update.
+for (const name of ["script-src", "worker-src"]) {
+  const sources = directives.get(name) ?? [];
+  if (sources.some((source) => source.includes("posthog.com"))) {
+    fail(`CSP ${name} allows a PostHog script, but replay and surveys are disabled`);
+  }
+}
+if ((directives.get("worker-src") ?? []).includes("blob:")) {
+  fail("CSP worker-src allows blob: workers, but session replay is disabled");
 }
 
 /* ------------------------------------------------------------ inline scripts */

@@ -23,9 +23,10 @@ the district.
 | **Notifications** | `notifications` | triggers | in-app alerts | Yes |
 | **Rate-limit records** | `checkin_attempts`, `join_code_attempts` (IP) | check-in/join | abuse prevention | Yes |
 | **QR token / entry code** | `checkin_sessions` | staff | check-in | Yes (5 min) |
+| **Analytics and error data:** page paths, product event properties (check-in/absence metadata, internal program/event IDs), error reports, browser/device, IP, internal account ID | PostHog Cloud (US); random ID in page memory only | browser | product improvement, error tracking | No; analytics only |
 
 **Not collected:** payment data, precise geolocation, biometrics, photos, phone
-numbers, advertising identifiers, third-party analytics identifiers.
+numbers, advertising identifiers, or advertising profiles.
 
 ## 2. Where it goes (flow)
 
@@ -45,9 +46,19 @@ Staff browser ──► Supabase Edge Function ──► Google Calendar (public
                          │
                          └──► Postgres (`calendar_sources.ics_url` + imported `events`)
 User browser  ──► calendar.google.com (an "add to calendar" link) [opt-in, per event]
+User browser  ──► PostHog Cloud (US): page paths (query strings and fragments
+                  removed), product events, error reports (no names, emails or
+                  staff-note text); random ID in page memory only
 ```
 
-- **No data is sent to analytics, advertising, or social networks.**
+- **No data is sent to advertising or social networks.** The only analytics
+  recipient is PostHog, described below.
+- **PostHog** receives page paths (query strings removed), explicit product
+  events, error reports, and browser/device metadata. The account is linked by
+  `auth.uid()` only; no person profile, names, emails, passwords or staff-note
+  text are sent. Session replay, autocapture and surveys are off; the random
+  identifier lives in page memory only, and URL query strings and fragments are
+  stripped before sending.
 - The **Google OAuth** flow, if used, gives Supabase Auth the user's basic
   profile/email only (no Calendar API scopes).
 - Staff import a **public Google Calendar iCal URL**. A staff-authorized Edge

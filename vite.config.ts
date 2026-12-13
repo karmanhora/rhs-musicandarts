@@ -2,7 +2,6 @@ import { defineConfig, loadEnv } from "vite";
 import type { Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
-import { wgslVitePlugin } from "@vgpu/wgsl/loader-vite";
 
 /**
  * `/license` is a public SPA route, but the repository root also contains the
@@ -62,10 +61,7 @@ export default defineConfig(({ mode }) => {
 
   return {
     envPrefix: ["VITE_", "NEXT_PUBLIC_"],
-    // The WGSL loader prepares the landing-page note shader at build time, so the
-    // WGSL parser never ships to the browser. It is only reached through the
-    // landing page's lazy `notes` chunk, so first paint is unaffected.
-    plugins: [licenseRoutePlugin(), react(), tailwindcss(), wgslVitePlugin()],
+    plugins: [licenseRoutePlugin(), react(), tailwindcss()],
     build: {
       rollupOptions: {
         output: {

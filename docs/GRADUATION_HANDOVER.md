@@ -330,8 +330,7 @@ The app's direct dependencies and their licences:
 | `@webgpu/types` | BSD-3-Clause |
 
 The project's `LICENSE` claims only original materials; it does not override
-these licences. The Instagram glyph used on the landing page is a third-party
-brand mark; do not present it as original artwork.
+these licences.
 
 ### Known open items
 

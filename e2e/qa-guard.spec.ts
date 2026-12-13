@@ -3,7 +3,6 @@ import type { Page } from "@playwright/test";
 import { installMocks, SUPABASE_HOST } from "./support/mocks.mjs";
 import {
   ANIMATION_PROBE,
-  CALM_CONTRAST_PROBE,
   CONTAINMENT_PROBE,
   OVERFLOW_PROBE,
   SWITCH_PROBE,
@@ -18,14 +17,6 @@ import {
  */
 
 const WIDTHS = [320, 360, 390, 768, 1440];
-const NOTES_READY = (engine?: string) =>
-  `() => {
-     var el = document.querySelector("[data-notes-field]");
-     return !!el && el.getAttribute("data-engine") !== null${
-       engine ? ` && el.getAttribute("data-engine") === "${engine}"` : ""
-     };
-   }`;
-
 type Overflow = {
   documentScrollWidth: number;
   viewport: number;
@@ -192,15 +183,20 @@ test.describe("public pages", () => {
     ).toBeVisible();
   });
 
-  test("masthead does not touch the top edge of the viewport", async ({ page }) => {
+  test("the front door's controls keep off the edges of the viewport", async ({ page }) => {
     await installMocks(page);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/");
-    // The logo and the Sign in control are the two things the defect touched.
-    for (const selector of ['header img[src$="logo.svg"]', 'header a[href="/sign-in"]']) {
+    // The card's Skip is the only control on the first screen; the notice links
+    // are the only ones below it. Both must keep a margin from the edge.
+    for (const selector of [".iv-skip", ".welcome-notice a"]) {
       const box = await page.locator(selector).first().boundingBox();
       expect(box, `${selector} is not rendered`).not.toBeNull();
       expect(box!.y, `${selector} starts at y=${box!.y}`).toBeGreaterThanOrEqual(8);
+      expect(
+        box!.x + box!.width,
+        `${selector} ends at x=${box!.x + box!.width}`
+      ).toBeLessThanOrEqual(390 - 8);
     }
   });
 
@@ -463,100 +459,6 @@ test.describe("signed-in screens", () => {
   });
 });
 
-test.describe("flying-notes overlay", () => {
-  test("never covers the hero headline", async ({ page }) => {
-    await installMocks(page);
-    // Reduced motion on purpose: it freezes the headline's masked-line reveal,
-    // so the only thing that can differ between the two screenshots is the
-    // note field itself.
-    await page.emulateMedia({ reducedMotion: "reduce" });
-    await page.setViewportSize({ width: 1440, height: 900 });
-
-    await page.goto("/?notes=off");
-    const heading = page.getByRole("heading", { level: 1 });
-    await expect(heading).toBeVisible();
-    const clip = await heading.boundingBox();
-    expect(clip).not.toBeNull();
-    const without = await page.screenshot({ clip: clip! });
-
-    await page.goto("/");
-    await expect(heading).toBeVisible();
-    await page.waitForFunction(NOTES_READY(), undefined, { timeout: 20_000 });
-    const withNotes = await page.screenshot({ clip: clip! });
-    // Identical bytes inside the headline box means not one note pixel reached
-    // it — a stricter test than any threshold. The canvas animates, so if a
-    // single note were visible here the two would differ.
-    expect(Buffer.compare(withNotes, without), "notes changed pixels inside the headline").toBe(0);
-  });
-
-  test("stays dim enough behind calm-zone text to hold AA", async ({ page }) => {
-    await installMocks(page);
-    await page.setViewportSize({ width: 1280, height: 900 });
-    await page.goto("/?notes=canvas");
-    await page.waitForFunction(NOTES_READY("canvas"), undefined, { timeout: 20_000 });
-    await page.waitForTimeout(1500);
-    const result = (await page.evaluate(CALM_CONTRAST_PROBE)) as {
-      error?: string;
-      worst?: { pocket: string; alpha: number; contrast: number }[];
-    };
-    expect(result.error).toBeUndefined();
-    expect(result.worst!.length).toBeGreaterThan(0);
-    for (const pocket of result.worst!) {
-      expect(
-        pocket.contrast,
-        `${pocket.pocket} drops body text to ${pocket.contrast}:1 — under AA`
-      ).toBeGreaterThanOrEqual(4.5);
-    }
-  });
-
-  test("resumes when the device stops asking for reduced motion", async ({ page }) => {
-    await installMocks(page);
-    await page.setViewportSize({ width: 1280, height: 900 });
-    await page.goto("/");
-    const canvas = page.locator("[data-notes-field]");
-    await expect(canvas).toHaveAttribute("data-motion", "full");
-    await page.waitForFunction(NOTES_READY(), undefined, { timeout: 20_000 });
-
-    await page.emulateMedia({ reducedMotion: "reduce" });
-    await expect(canvas).toHaveAttribute("data-motion", "reduced", { timeout: 5_000 });
-    await page.waitForTimeout(800);
-    const stillA = await canvas.screenshot();
-    await page.waitForTimeout(900);
-    const stillB = await canvas.screenshot();
-    expect(Buffer.compare(stillA, stillB), "the reduced field is still animating").toBe(0);
-
-    await page.emulateMedia({ reducedMotion: "no-preference" });
-    await expect(canvas).toHaveAttribute("data-motion", "full", { timeout: 5_000 });
-    await page.waitForTimeout(800);
-    const movingA = await canvas.screenshot();
-    await page.waitForTimeout(900);
-    const movingB = await canvas.screenshot();
-    expect(Buffer.compare(movingA, movingB), "the field did not resume").not.toBe(0);
-  });
-
-  test("is unreachable by pointer and by the accessibility tree", async ({ page }) => {
-    await installMocks(page);
-    await page.goto("/");
-    const canvas = page.locator("[data-notes-field]");
-    await expect(canvas).toHaveAttribute("aria-hidden", "true");
-    await expect(canvas).toHaveCSS("pointer-events", "none");
-  });
-
-  test("renders one still frame and no bursts under reduced motion", async ({ page }) => {
-    await installMocks(page);
-    await page.emulateMedia({ reducedMotion: "reduce" });
-    await page.setViewportSize({ width: 1280, height: 900 });
-    await page.goto("/?notes=canvas");
-    await page.waitForFunction(NOTES_READY("canvas"), undefined, { timeout: 20_000 });
-    await page.waitForTimeout(400);
-    const canvas = page.locator("[data-notes-field]");
-    const first = await canvas.screenshot();
-    await page.waitForTimeout(1200);
-    const second = await canvas.screenshot();
-    expect(Buffer.compare(first, second), "the reduced-motion frame is still animating").toBe(0);
-  });
-});
-
 /*
  * The class of defect the page-level probes cannot see.
  *
@@ -717,15 +619,28 @@ test.describe("reduced motion", () => {
       duration: string;
     }[];
     expect(offenders, JSON.stringify(offenders, null, 2)).toEqual([]);
-    // And the page is still fully usable.
-    await expect(page.getByRole("link", { name: /sign in/i }).first()).toBeVisible();
+    // And the page is still fully usable: the card's way in, and the notices.
+    await expect(page.getByRole("button", { name: /^enter$/i })).toBeVisible();
     await expect(page.getByRole("link", { name: /privacy policy/i })).toBeVisible();
   });
 
   test("honours the in-app preference as well as the operating system", async ({ page }) => {
     await installMocks(page);
     await page.goto("/");
-    // The OS preference is off, so nothing is reduced until the app says so.
+    // The landing page is static now, so the probe needs one known animation to
+    // measure the class itself: the rule must stop it, not the page's lack of
+    // motion. The OS preference is off, so nothing is reduced until the app says
+    // so.
+    await page.evaluate(() => {
+      const style = document.createElement("style");
+      style.textContent =
+        "@keyframes reduce-motion-probe { to { opacity: 0.5 } }" +
+        "#reduce-motion-probe { animation: reduce-motion-probe 1s infinite linear; }";
+      document.head.append(style);
+      const probe = document.createElement("div");
+      probe.id = "reduce-motion-probe";
+      document.body.append(probe);
+    });
     const before = (await page.evaluate(ANIMATION_PROBE)) as unknown[];
     expect(before.length).toBeGreaterThan(0);
     await page.evaluate(() => {

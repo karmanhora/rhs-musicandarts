@@ -14,6 +14,7 @@ import { SectionChooserSheet } from "../components/SectionChooserSheet";
 import { joinProgramByCode } from "../lib/rpc";
 import { usePrograms } from "../hooks/usePrograms";
 import { useAuth } from "../hooks/useAuth";
+import posthog from "../lib/posthog";
 import { APP_NAME, ORG_NAME } from "../lib/constants";
 
 /**
@@ -77,6 +78,12 @@ export function JoinProgramScreen({ standalone = false }: { standalone?: boolean
       setError(result?.message ?? "That join code didn't work.");
       return;
     }
+
+    posthog.capture("program_joined", {
+      program_id: result.program_id ?? null,
+      standalone,
+      first_program: needsName,
+    });
 
     // Landed: re-read the session so the whole app re-themes to that program —
     // and land in *that* one, so joining a second program actually switches to it.

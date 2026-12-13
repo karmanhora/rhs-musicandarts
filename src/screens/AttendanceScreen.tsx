@@ -38,6 +38,7 @@ import { MakeupEmailPanel } from "../components/MakeupEmailComposer";
 import { fetchAttendance, fetchEvents, fetchRoster, fetchStaffNotes } from "../lib/queries";
 import { markAttendanceBulk, overrideAttendanceWithReason } from "../lib/rpc";
 import { checkinWindow } from "../lib/checkin";
+import posthog from "../lib/posthog";
 import { useNow } from "../hooks/useNow";
 import type { AttendanceRow, AttendanceStatus, EventRow, RosterMember } from "../lib/types";
 import { usePrograms } from "../hooks/usePrograms";
@@ -425,6 +426,11 @@ export function AttendanceScreen() {
       );
       return;
     }
+    posthog.capture("attendance_bulk_marked", {
+      event_id: selected.id,
+      student_count: remaining.length,
+      status: "present",
+    });
     toast.success(`Marked ${remaining.length} present.`);
   }
 

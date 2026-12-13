@@ -31,7 +31,9 @@ script: open the project and build.
 
 ```bash
 cp mobile/Config/Local.example.xcconfig mobile/Config/Local.xcconfig
-# edit that file with the same two public values the website uses in .env.local:
+# edit that file with the same two public values the website uses:
+#   .env.local      the local Supabase stack
+#   .env.ios.local  the hosted project
 #   SUPABASE_URL       (Dashboard → Project Settings → API)
 #   SUPABASE_ANON_KEY  (the anon / publishable key)
 ```
@@ -229,7 +231,7 @@ background and an **empty** app-icon slot. The real icon artwork is Phase 2.
 
 Recorded from the runs that produced this folder:
 
-- `xcodebuild … test` — 43 unit tests passed: configuration and key safety,
+- `xcodebuild … test` — 44 unit tests passed: configuration and key safety,
   navigation, app state, callback parsing and role mapping.
 - App built and launched on the iPhone 17e Simulator with the real local config;
   the sign-in screen was captured (`DerivedData/screenshots/auth-local.png`,
@@ -241,15 +243,20 @@ Recorded from the runs that produced this folder:
   read from the local Mailpit inbox, the confirmation link was verified, and
   password sign-in followed. Both checks ran through `SupabaseAuthService`
   inside the app's test host. Local-only test users remain in the dev stack.
+- **Live auth against the hosted project** (`sjiswrvhrnrxkrfhfjrp`): sign-up
+  returned “confirmation required”, the confirmation email arrived, the account
+  shows **Confirmed** in the dashboard, and password sign-in succeeded through
+  `SupabaseAuthService` in the Simulator test host. The account was confirmed
+  before the emailed six-digit code was tried (the link had been opened or
+  prefetched), so that attempt returned `otp_expired`.
 - `npm run typecheck`, `npm run build` and `npm run test:qa` at the repository
   root — passing; the website was not modified.
 
-**Not verified:** the hosted project's auth. The local stack's default
-confirmation template sends a link, not a numeric code, so the six-digit
-`confirmEmail` path and the app's own deep-link handling were not exercised end
-to end (the link's token was verified through the SDK). Google and Apple sign-in
-remain unbuilt. No physical-device run was performed, and the scanner
-(camera-only) does not exist yet.
+**Not verified:** the app's own deep-link handling and six-digit `confirmEmail`
+screen against a live email. The local stack sends a link rather than a code,
+and the hosted confirmation had already completed by the time its code was
+entered. Google and Apple sign-in remain unbuilt. No physical-device run was
+performed, and the scanner (camera-only) does not exist yet.
 
 ## What is deliberately not here
 

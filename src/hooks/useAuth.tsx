@@ -6,6 +6,11 @@ import type { AuthAudience } from "../lib/constants";
 import { getSignupAccountType, setSignupAccountType } from "../lib/rpc";
 import { clearAppearanceCache } from "../lib/personalization";
 import { supabase } from "../lib/supabase";
+import posthog, {
+  clearOtherPostHogIdentity,
+  rememberPostHogIdentity,
+  resetPostHogIdentity,
+} from "../lib/posthog";
 import {
   clearNativeOAuth,
   isNativeApp,
@@ -214,6 +219,41 @@ function takeExpiredLinkNotice(): string | null {
 
 const initialAuthLinkError = takeExpiredLinkNotice();
 
+/** The `auth.uid()` PostHog currently knows, so identify runs once per sign-in, not per token refresh. */
+let identifiedUserId: string | null = null;
+
+/**
+ * Tie PostHog to the signed-in account by its opaque `auth.uid()` only — never
+ * an email or a name, which are student PII. Covers a fresh login and a reload
+ * with a stored session; a sign-out resets so the next person starts clean.
+ */
+function syncPostHogIdentity(next: Session | null): void {
+  const user = next?.user;
+  if (!user?.id) {
+    if (identifiedUserId !== null) {
+      resetPostHogIdentity();
+      identifiedUserId = null;
+    } else {
+      // A previous student's identity can survive an expired session on a
+      // shared phone; clear it before anyone else uses this browser.
+      clearOtherPostHogIdentity(null);
+    }
+    return;
+  }
+  if (identifiedUserId === user.id) return;
+  // Switching account, or a stored identity from a different session: drop it
+  // before naming the new one, so two students are never merged into one person.
+  if (identifiedUserId !== null) {
+    resetPostHogIdentity();
+  } else {
+    clearOtherPostHogIdentity(user.id);
+  }
+  // No person properties: the account is linked only by the opaque id.
+  posthog.identify(user.id);
+  rememberPostHogIdentity(user.id);
+  identifiedUserId = user.id;
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const [session, setSession] = useState<Session | null>(null);
@@ -239,12 +279,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!active) return;
       setSession(data.session);
       setStatus(data.session ? "signed-in" : "signed-out");
+      // Only identify here; an anonymous page load clears a stale identity
+      // but never resets a first-time visitor (there is no marker to clear).
+      if (data.session) syncPostHogIdentity(data.session);
+      else clearOtherPostHogIdentity(null);
     });
 
     const { data } = supabase.auth.onAuthStateChange((event, next) => {
       if (!active) return;
       setSession(next);
       setStatus(next ? "signed-in" : "signed-out");
+      syncPostHogIdentity(next);
       if (event === "PASSWORD_RECOVERY") setRecovering(true);
       // A sign-out must drop the recovery screen too, or the next person on a
       // shared phone would land on a password form they cannot submit.

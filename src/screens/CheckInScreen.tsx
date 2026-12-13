@@ -42,6 +42,19 @@ import { usePrograms } from "../hooks/usePrograms";
 import { CHECKIN_CODE_LENGTH, CHECKIN_MODE_LABEL, eventTypeLabel } from "../lib/constants";
 import { fmtTime, parseTokenFromString, relativeDay } from "../lib/date";
 import { hapticCheckIn, hapticCheckInError } from "../lib/motion";
+import posthog from "../lib/posthog";
+
+type CheckInMethod = "qr_link" | "qr_scan" | "typed_code";
+
+/** One event per recorded check-in, with no name, code or token in it. */
+function trackCheckIn(result: RpcResult, method: CheckInMethod): void {
+  posthog.capture("check_in_completed", {
+    method,
+    event_id: result.event_id ?? null,
+    is_late: Boolean(result.is_late),
+    minutes_late: result.minutes_late ?? null,
+  });
+}
 
 /**
  * `/checkin` — one route, two jobs.
@@ -140,7 +153,10 @@ function TokenResult({ token }: { token: string }) {
         } else if (result?.ok) {
           tokenOutcomes.set(token, { result, kind });
           setOutcome({ result, kind });
-          if (kind === "new") hapticCheckIn(Boolean(result.is_late));
+          if (kind === "new") {
+            hapticCheckIn(Boolean(result.is_late));
+            trackCheckIn(result, "qr_link");
+          }
         } else {
           if (result) tokenOutcomes.set(token, { result, kind });
           setFailure(result?.message ?? "That code didn't work.");
@@ -268,7 +284,7 @@ function CheckInForm() {
   }, [profileId]);
 
   const submit = useCallback(
-    async (run: () => Promise<RpcResponse>) => {
+    async (run: () => Promise<RpcResponse>, method: "qr_scan" | "typed_code") => {
       if (inFlight.current) return;
       inFlight.current = true;
       setBusy(true);
@@ -283,7 +299,10 @@ function CheckInForm() {
         }
         if (result?.ok) {
           setOutcome({ result, kind });
-          if (kind === "new") hapticCheckIn(Boolean(result.is_late));
+          if (kind === "new") {
+            hapticCheckIn(Boolean(result.is_late));
+            trackCheckIn(result, method);
+          }
         } else {
           setFailure(result?.message ?? "That didn't work — ask for a fresh code.");
           hapticCheckInError();
@@ -307,7 +326,7 @@ function CheckInForm() {
         hapticCheckInError();
         return;
       }
-      void submit(() => recordAttendance(parsed));
+      void submit(() => recordAttendance(parsed), "qr_scan");
     },
     [submit]
   );
@@ -376,7 +395,7 @@ function CheckInForm() {
               onSubmit={(e) => {
                 e.preventDefault();
                 if (code.trim().length < CHECKIN_CODE_LENGTH) return;
-                void submit(() => recordAttendanceByCode(code.trim()));
+                void submit(() => recordAttendanceByCode(code.trim()), "typed_code");
               }}
             >
               <Field label="Check-in code" hint={`${CHECKIN_CODE_LENGTH} characters, on the screen`}>

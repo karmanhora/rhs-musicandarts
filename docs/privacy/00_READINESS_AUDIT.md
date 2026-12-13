@@ -15,6 +15,12 @@ the district's legal/privacy staff or a qualified attorney.
 > organizational (who is allowed to enter real records, and on what written
 > basis), not technical.
 
+> **Update 2026-12-09:** PostHog analytics was installed after this audit
+> (project 756717). The findings below that say "no trackers" or "no analytics
+> SDKs" describe the app on 2026-10-10 and are no longer current. See
+> [FEATURE_DECISIONS](../FEATURE_DECISIONS.md) and
+> [PRIVACY_POLICY.md](PRIVACY_POLICY.md) for the current data flow.
+
 ---
 
 ## 1. Executive summary of current readiness

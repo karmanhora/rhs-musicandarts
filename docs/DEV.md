@@ -107,20 +107,29 @@ Requires Node 22+ (built on v22.23.2, npm 12).
 
 ```bash
 npm install
-cp .env.example .env.local     # then fill in the two values below
+cp .env.example .env.local     # then fill in the values below
 npm run dev                    # http://localhost:5173
 ```
 
-`.env.local` is gitignored and is the only file the web app reads. Two variables,
-because Supabase is both the database and the sign-in system:
+`.env.local` is gitignored and is the only file the web app reads. Supabase is
+both the database and the sign-in system; PostHog analytics is optional:
 
 | Variable | Where to get it |
 | --- | --- |
 | `VITE_SUPABASE_URL` | Supabase Dashboard → Project Settings → API (the **NEW** project) |
 | `VITE_SUPABASE_ANON_KEY` | Same page, the `anon` / publishable key |
+| `VITE_POSTHOG_PROJECT_TOKEN` | PostHog → Project settings → Project token (`phc_…`) |
+| `VITE_POSTHOG_HOST` | `https://us.i.posthog.com` (the US ingestion host) |
 
-Both are public by design: the anon key grants nothing on its own, because every
-table is behind RLS. The service-role key must never get a `VITE_` prefix.
+All four are public by design: the anon key grants nothing on its own because
+every table is behind RLS, and the PostHog project token can only send events.
+The service-role key must never get a `VITE_` prefix.
+
+PostHog is a no-op until both `VITE_POSTHOG_*` values are set. Its client keeps
+session replay, surveys, autocapture and person profiles off, keeps its random
+identifier in page memory only, strips URL query strings and fragments, and sends
+only the opaque Supabase user id — never an email or a name. Do not turn replay
+or autocapture on without the owner's privacy review.
 
 Vite reads env files **once at startup** — restart `npm run dev` after editing.
 If a variable is missing the app renders a screen naming exactly what is absent

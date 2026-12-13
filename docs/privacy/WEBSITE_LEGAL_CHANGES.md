@@ -134,3 +134,22 @@ published, effective text (no draft banner, no placeholders):
   promise a fixed deletion window for unaccepted invitations.
 - The Terms of Use page is unchanged and still a draft with its own effective-date
   placeholder; it is a separate document awaiting review.
+
+## 6. 2026-12-09 — PostHog analytics disclosed
+
+The owner approved PostHog on 2026-12-09. The policy source for `/privacy`
+(`src/screens/LegalScreen.tsx`) and `docs/privacy/PRIVACY_POLICY.md` now disclose
+it, effective **2026-12-09**; the live page updates on the next deployment:
+
+- Section 3 adds analytics and error data to the categories collected.
+- Section 5 adds product improvement and error finding as a use, with no
+  advertising or advertising profiles.
+- Section 7 names PostHog as the only analytics provider and lists what it
+  receives; it replaces the sentence that said no third-party analytics was used.
+- Section 9 adds PostHog's project retention setting.
+- Section 12 explains the in-memory identifier, the removed query strings and
+  fragments, what is not sent (names, emails, passwords, staff-note text), and
+  that replay, autocapture and surveys are off.
+
+The Terms of Use page is unchanged. The policy still does not claim district
+approval, a written school agreement, or legal compliance.

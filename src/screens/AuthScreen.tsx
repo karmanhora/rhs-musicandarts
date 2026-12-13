@@ -8,6 +8,7 @@ import { APP_NAME, readAuthAudience, writeAuthAudience } from "../lib/constants"
 import type { AuthAudience } from "../lib/constants";
 import { isNativeApp, NATIVE_GOOGLE_SIGNIN } from "../lib/nativeAuth";
 import { useAuth } from "../hooks/useAuth";
+import posthog from "../lib/posthog";
 
 type AuthMode = "sign-in" | "sign-up" | "forgot" | "reset";
 
@@ -166,6 +167,7 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
         setNeedsConfirmation(/confirm your email/i.test(failure));
         return;
       }
+      posthog.capture("user_signed_in", { method: "email_password" });
       if (afterAuth) navigate(afterAuth, { replace: true });
       return;
     }
@@ -191,6 +193,11 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
         );
         return;
       }
+      posthog.capture("user_signed_up", {
+        method: "email_password",
+        account_type: audience,
+        needs_email_confirmation: Boolean(needsConfirmation),
+      });
       if (needsConfirmation) setAwaitingEmail(true);
       return;
     }

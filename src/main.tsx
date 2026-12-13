@@ -5,6 +5,7 @@ import App from "./App";
 import { ConfigMissingScreen } from "./screens/ConfigMissingScreen";
 import { isBackendConfigured } from "./lib/backend-config";
 import { initNativeShell } from "./lib/nativeShell";
+import { initPostHog } from "./lib/posthog";
 import "@fontsource/barlow-condensed/latin-600.css";
 import "@fontsource/barlow-condensed/latin-700.css";
 import "@fontsource/fraunces/latin-500.css";
@@ -24,6 +25,7 @@ if (!isBackendConfigured) {
   missing.push("VITE_SUPABASE_URL", "VITE_SUPABASE_ANON_KEY");
 }
 
+initPostHog();
 initNativeShell();
 
 const container = document.getElementById("root");

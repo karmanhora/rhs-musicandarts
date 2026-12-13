@@ -24,6 +24,8 @@ need the school/district; **[dev]** items are the developer's.
 - [x] **[dev]** Migration 028 + all SQL suites verified locally (throwaway DB, 10/10 pass).
 - [x] **[dev]** Migration 028 applied to production; privacy suite passes live.
 - [x] **[dev]** Edge-function CORS change deployed and verified live (allowed origins echoed, foreign refused).
+- [ ] **[dev]** Confirm PostHog project settings (US region, GeoIP, retention)
+      and add its DPA to the provider packet.
 - [ ] **[dev]** Schedule the stale-invite purge so retention actually runs.
 - [ ] **[dev]** Backups enabled or export routine documented.
 - [ ] **[district]** Confirm the Google Calendar feed is intentionally public.

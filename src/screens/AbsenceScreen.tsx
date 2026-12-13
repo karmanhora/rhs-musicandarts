@@ -30,6 +30,7 @@ import {
 } from "../lib/rpc";
 import type { AbsenceRequestRow, AbsenceStatus, EventRow, MyAbsenceRequestRow } from "../lib/types";
 import { usePrograms } from "../hooks/usePrograms";
+import posthog from "../lib/posthog";
 import {
   ABSENCE_STATUS_CHIP,
   ABSENCE_STATUS_LABEL,
@@ -216,6 +217,7 @@ export function AbsenceScreen() {
       setFormError(rpcError?.message || result?.message || "Could not send that request.");
       return;
     }
+    posthog.capture("absence_request_submitted", { event_id: selectedEvent.id });
     setReason("");
     setEventId("");
     setParams({}, { replace: true });
@@ -255,6 +257,7 @@ export function AbsenceScreen() {
       toast.error(rpcError?.message || result?.message || "Could not save that decision.");
       return;
     }
+    posthog.capture("absence_request_decided", { decision });
     // The queue is filtered to Pending by default, so the row leaves this view
     // the moment it is decided. The server's message says whether the roll was
     // marked excused or left alone; the second half says where the saved

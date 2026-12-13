@@ -22,8 +22,11 @@ program's data.**
 **How it is protected:** sign-in is required; access is enforced by the database;
 data is encrypted in transit.
 
-**No advertising.** The app shows no ads, sells no information, and does not use
-it for any purpose other than running the program.
+**No advertising.** The app shows no ads and sells no information. It uses a
+privacy-limited analytics service (PostHog) to understand usage and find errors,
+without names, emails, or staff-note text. It also receives technical data such
+as browser type and IP address, and event details such as whether a check-in was
+late. It is not used for advertising.
 
 **Questions or requests.** To inspect, correct, or request deletion of your
 student's records, contact the school's records office and reference LWSD Policy

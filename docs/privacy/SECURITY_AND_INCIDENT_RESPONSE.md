@@ -17,7 +17,11 @@
 - **Abuse limits:** check-in and join-code rate limits; program-creation guard.
 - **Secrets:** service-role keys only inside edge functions; nothing privileged
   in the browser bundle.
-- **No trackers:** no analytics, no third-party scripts.
+- **Analytics:** one first-party-loaded SDK, PostHog, for page views, explicit
+  product events and error reports. Session replay, autocapture and surveys are
+  off; URL query strings and fragments are stripped, and the random ID lives in
+  page memory only; no person profiles, names, emails or staff-note text are sent. No advertising
+  trackers or third-party scripts.
 
 ## 2. Controls that depend on provider settings (must be confirmed)
 - [ ] Supabase Auth password policy / minimum length, and MFA for staff.
@@ -27,6 +31,7 @@
       domain verified (SPF/DKIM) and a separate API key for the digest.
 - [ ] Vercel/Supabase/GitHub/SMTP accounts all have MFA and least-privilege.
 - [ ] Supabase project region chosen and documented.
+- [ ] PostHog project: confirm US region, GeoIP setting, retention, and DPA.
 
 ## 3. Operational procedures **[do]**
 - **Backups:** enable a Supabase plan with backups, or run a documented periodic

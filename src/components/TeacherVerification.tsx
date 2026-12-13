@@ -4,6 +4,7 @@ import { BadgeCheck, Eye, EyeOff, GraduationCap, KeyRound, ShieldCheck } from "l
 import { Alert, Button, Card, Input, List, Row, useToast } from "./ui";
 import { redeemTeacherInvitation } from "../lib/rpc";
 import { usePrograms } from "../hooks/usePrograms";
+import posthog from "../lib/posthog";
 
 /**
  * The teacher/director credential: enter an invitation code, get it verified.
@@ -80,6 +81,7 @@ export function TeacherVerification({
 
     // Verified. Re-read the credential before saying so, so the screen cannot
     // claim success the database does not agree with.
+    posthog.capture("teacher_verified", { joined_program: Boolean(result.joined) });
     await app.refreshTeacherAccess();
     setBusy(false);
     setDone(true);

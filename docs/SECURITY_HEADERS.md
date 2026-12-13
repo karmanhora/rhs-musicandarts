@@ -25,7 +25,9 @@ style-src 'self' 'unsafe-inline';
 img-src 'self' data: blob: https://*.supabase.co;
 font-src 'self';
 connect-src 'self' https://sjiswrvhrnrxkrfhfjrp.supabase.co
-                   wss://sjiswrvhrnrxkrfhfjrp.supabase.co;
+                   wss://sjiswrvhrnrxkrfhfjrp.supabase.co
+                   https://us.i.posthog.com
+                   https://us-assets.i.posthog.com;
 media-src 'self';
 worker-src 'self';
 manifest-src 'self';
@@ -41,8 +43,8 @@ upgrade-insecure-requests
   of [`index.html`](../index.html) are allowed by SHA-256 instead: the theme
   flash guard, the pre-ES-module fallback, and the boot check. Everything else is
   a bundled module under `/assets`, which `'self'` covers. There is no
-  `'unsafe-eval'`: React 19, `html5-qrcode`, `qrcode.react`, `lucide-react` and
-  the WGSL/WebGPU path do not evaluate strings at runtime, and a test load of
+  `'unsafe-eval'`: React 19, `html5-qrcode`, `qrcode.react` and `lucide-react` do
+  not evaluate strings at runtime, and a test load of
   every screen found no eval violation.
 - **`style-src` needs `'unsafe-inline'`.** React sets `style={{ … }}` attributes
   in a handful of components (progress fills, avatar sizes, layout values) and
@@ -63,6 +65,11 @@ upgrade-insecure-requests
   are all that origin; `wss:` is for Realtime. If `VITE_SUPABASE_URL` ever
   points at a different project, update this directive or the app will look
   empty — that is the intended failure, not a bug.
+- **PostHog** gets exactly two `connect-src` origins: `us.i.posthog.com` for
+  event ingestion and `us-assets.i.posthog.com` for remote config. Session
+  replay, surveys and autocapture are off in [`src/lib/posthog.ts`](../src/lib/posthog.ts),
+  so `script-src` and `worker-src` stay `'self'`. Turning any of them on needs
+  the matching PostHog script origin (and `worker-src blob:`) added here first.
 - **Google Sign-In needs no Google origin in the CSP.** "Continue with Google"
   is `supabase.auth.signInWithOAuth`, which navigates the whole page to
   `https://<project>.supabase.co/auth/v1/authorize?provider=google`, and
@@ -149,6 +156,11 @@ previews loaded, and an injected inline script was blocked (proving the policy
 is enforced, not merely ignored). "Continue with Google" navigated to the
 Supabase authorize endpoint as expected.
 
+PostHog was added after that walk (2026-12-09), and the two ingestion origins
+above are the only change. A production build with a live PostHog token has not
+been re-walked; on the first deploy, check the browser console for a
+`securitypolicyviolation`, then confirm events arrive in the PostHog project.
+
 ## Risks that remain
 
 - `style-src 'unsafe-inline'` weakens style-injection protection. It does not
@@ -163,3 +175,7 @@ Supabase authorize endpoint as expected.
 - These headers apply to Vercel deployments only. `npm run dev` and
   `npm run preview` are unaffected, so CSP regressions are only caught by the
   manual harness above (or by a future automated proxy).
+- PostHog receives page paths (query strings and fragments stripped), the
+  explicit product events, and uncaught error reports. Session replay,
+  autocapture and person profiles are off, and its identifier is kept in page
+  memory only; do not enable them without a privacy review for student data.

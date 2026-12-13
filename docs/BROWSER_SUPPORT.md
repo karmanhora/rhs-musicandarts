@@ -29,23 +29,20 @@ Counted in `dist/assets/index-*.css` after a production build:
 | `color-mix()` | 49 | Chrome 111, Safari 16.2, Firefox 113 | `--cue-stage`'s wash and the leaf/gold tints lose their colour and a few surfaces go **flat or transparent**. This is the real floor: it is why Safari 15.4 is listed as the *build* target but 16.2 is the true styling minimum. |
 | `@layer` | 5 | Chrome 99, Safari 15.4, Firefox 97 | Cascade order is lost, so utility and base rules collide. The whole layout is affected. |
 | `dvh` | 9 | Chrome 108, Safari 15.4, Firefox 101 | `height: 100vh` from the line before it applies instead. On iOS the bottom bar overlaps the last row. Minor. |
+| `svh` | 2 | Chrome 108, Safari 15.4, Firefox 101 | `100vh` from the line before it applies instead. On iOS the bottom bar can cover the card's last rows, including the phone fine print; one small scroll shows them. Minor. |
 | `:is()` | 2 | Chrome 88, Safari 14, Firefox 78 | Two selectors drop out. Cosmetic. |
 | `backdrop-filter` | 5 | Chrome 76, Safari 9, Firefox 103 | The sheet scrim is a flat `rgb(0 0 0 / 50%)` instead. Cosmetic. |
 | view transitions | 5 | Chrome 111, Safari 18, Firefox — | Route and tab changes are **instant**. This is the designed fallback: `docs/MOTION.md` says these are enhancements, and `viewTransition` on a `NavLink` is ignored when unsupported. |
-| `text-wrap: balance` | 4 | Chrome 114, Safari 17.5 | The landing headline breaks where it always would. Cosmetic. |
+| `text-wrap: balance` | 4 | Chrome 114, Safari 17.5 | A heading breaks where it always would. Cosmetic. |
 | `aspect-ratio` | 1 | Chrome 88, Safari 15, Firefox 89 | The QR scanner's square frame falls back to its content height below Safari 15, which is already under the support floor. |
 | `@container` | 1 | Chrome 105, Safari 16, Firefox 110 | One Tailwind utility (`.@container`) emitted into the bundle; no markup uses it, so older engines never take that path. |
-| `oklch`, `:has()`, `svh` | 0 | — | Not used. Do not add them without updating this table. |
+| `oklch`, `:has()` | 0 | — | Not used. Do not add them without updating this table. |
 
 ## What the shipped JavaScript requires
 
 | Feature | Where | Fallback |
 | --- | --- | --- |
 | ES modules | every script | `nomodule` fallback page (see below) |
-| `ResizeObserver` | `NotesField` | The note field never refits its calm pockets; it still draws and still stops on teardown. Guarded with `typeof`. |
-| `requestIdleCallback` | `NotesField` | `setTimeout(…, 250)` — the note field starts 250 ms later. |
-| `IntersectionObserver` | `NotesField` | The loop runs while the tab is visible, including when the hero is scrolled away. |
-| `navigator.gpu` | `createEngine.ts` | Whole note field falls back to the Canvas2D engine; if that is unavailable too, the landing page renders with no note field at all (`?notes=off` is the same shape). |
 | `navigator.clipboard` | Roster join code | The copy button reports failure through the toast; the code is still selectable text. |
 | `navigator.vibrate` | `lib/motion.ts` | No-op. Haptics are never the only signal. |
 | `getUserMedia` (camera) | `QrScanner` | The scanner shows a plain-language message and the **type-the-code** pane stays available. |
@@ -84,9 +81,6 @@ the network, and none of them is a dead end: all three name a human to ask.
   `color-mix()` surfaces render flat. The app is usable; it looks unfinished.
 - **Firefox cannot do view transitions** as of this writing, so route changes
   there are instant by design.
-- **WebGPU is Chrome/Edge and Safari 26+ only.** Firefox and everything else get
-  the Canvas2D engine, which draws the same field at the same speed and is the
-  path the guard tests exercise (`?notes=canvas`).
 - **The contact to escalate to does not exist yet.** `docs/QA_REPORT.md` lists it
   as a decision for a human: the privacy policy still carries `[CONTACT EMAIL]`
   and the fallback pages say "your director or the RHS main office" until a real

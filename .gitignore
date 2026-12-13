@@ -56,3 +56,10 @@ mobile/**/xcuserdata/
 mobile/RHSApp.xcodeproj/project.xcworkspace/xcuserdata/
 mobile/DerivedData/
 mobile/.build/
+
+# Raw footage and working clips at the project root. The site ships only the
+# encoded files in public/intro/.
+/*.mp4
+
+# Scratch screenshots and screen recordings from local testing.
+/.tmp-*/

@@ -48,6 +48,11 @@ export default defineConfig({
     env: {
       VITE_SUPABASE_URL: "https://qa-fixture.supabase.co",
       VITE_SUPABASE_ANON_KEY: "qa-anon-key-not-a-real-credential",
+      // A fixture token, so the PostHog privacy test can initialize a real
+      // client against a mocked host. Other tests skip PostHog through the
+      // `navigator.webdriver` guard in `src/lib/posthog.ts`.
+      VITE_POSTHOG_PROJECT_TOKEN: "phc_qa_fixture_token",
+      VITE_POSTHOG_HOST: "https://us.i.posthog.com",
     },
   },
 });
