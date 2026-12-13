@@ -4,7 +4,7 @@ import { Navigate, Route, Routes } from "react-router-dom";
 import { RefreshCw } from "lucide-react";
 import { AppShell } from "./components/AppShell";
 import { Alert, Button } from "./components/ui";
-import { LoadingQuote, MusicLoader } from "./components/Splash";
+import { LoadingQuote, LoadingTitle } from "./components/Splash";
 import { LegalScreen } from "./screens/LegalScreen";
 import { NotFoundScreen } from "./screens/NotFoundScreen";
 import { ProgramsProvider, usePrograms } from "./hooks/usePrograms";
@@ -85,16 +85,16 @@ const SetupScreen = lazy(() =>
 function RouteSkeleton() {
   return (
     /* `h-full` matters: this renders at the root while a route chunk loads, so
-     * the loader sat 192px above the middle of a phone screen on `min-h-64`
+     * the mark sat 192px above the middle of a phone screen on `min-h-64`
      * alone. It now centres in the viewport — or, when it renders inside the
      * shell instead, in the content area — and `min-h-64` keeps a floor for very
      * short panes. */
     <main
       aria-busy="true"
       aria-label="Loading screen"
-      className="flex h-full min-h-64 flex-col items-center justify-center gap-5 p-6 text-[var(--cue-green)]"
+      className="flex h-full min-h-64 flex-col items-center justify-center gap-5 p-6"
     >
-      <MusicLoader />
+      <LoadingTitle tone="page" />
       {/* A line to read while the chunk arrives. It mounts fresh on every
           navigation, so each wait gets a different quote (src/lib/quotes.ts) —
           picked once per mount, never while somebody is reading it. */}

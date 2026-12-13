@@ -10,8 +10,8 @@ const prefersReducedMotion = () =>
   typeof window !== "undefined" &&
   !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
-/** The title card's beamed-note "H", so the splash uses the same wordmark. */
-function SplashBeamedNotes() {
+/** The title card's beamed-note "H", shared by both loading titles. */
+function LoadingBeamedNotes() {
   return (
     <svg viewBox="20 12 330 412" aria-hidden="true" focusable="false">
       <defs>
@@ -55,12 +55,24 @@ function SplashBeamedNotes() {
  * The title card's wordmark, written on like the opening title.
  *
  * The pen reveal is the same gesture as `IntroVideo`: a mask sweeps left to
- * right, and a small gold light follows it. On the loading splash there is no
- * video clock to drive it, so it runs once on mount. Reduced motion starts
- * with the finished title and no drift.
+ * right, and a small gold light follows it. There is no video clock to drive
+ * it, so it runs once on mount. Reduced motion starts with the finished title
+ * and no drift.
+ *
+ * The brand tone is the gold wordmark on the green splash. The page tone is
+ * solid `--cue-green`, so it keeps AA contrast on the app's page in both
+ * themes; the pen and the motion are the same.
  */
-function SplashTitle() {
+export function LoadingTitle({
+  tone = "brand",
+  writeMs = WRITE_MS,
+}: {
+  tone?: "brand" | "page";
+  /** The native opening is shorter, so its write finishes before it fades. */
+  writeMs?: number;
+}) {
   const [done, setDone] = useState(() => prefersReducedMotion());
+  const page = tone === "page";
   const titleRef = useRef<HTMLDivElement>(null);
   const penRef = useRef<HTMLSpanElement>(null);
 
@@ -70,7 +82,7 @@ function SplashTitle() {
     let raf = 0;
     const start = performance.now();
     const tick = (now: number) => {
-      const t = Math.min(1, (now - start) / WRITE_MS);
+      const t = Math.min(1, (now - start) / writeMs);
       const eased = t * t * (3 - 2 * t);
       titleRef.current?.style.setProperty("--reveal", `${(eased * 112).toFixed(2)}%`);
 
@@ -88,10 +100,15 @@ function SplashTitle() {
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, []);
+  }, [writeMs]);
 
   return (
-    <div className={`loading-title${done ? " is-done" : ""}`} ref={titleRef}>
+    <div
+      className={`loading-title${page ? " loading-title--page" : ""}${
+        done ? " is-done" : ""
+      }`}
+      ref={titleRef}
+    >
       <div className="loading-title-inner">
         <h1 className="loading-title-text" aria-label={SPLASH_TITLE}>
           {Array.from(SPLASH_TITLE).map((ch, i) =>
@@ -109,39 +126,13 @@ function SplashTitle() {
                 }
                 aria-hidden="true"
               >
-                {i === SPLASH_NOTE_INDEX ? <SplashBeamedNotes /> : ch}
+                {i === SPLASH_NOTE_INDEX ? <LoadingBeamedNotes /> : ch}
               </span>
             )
           )}
         </h1>
         <span className="loading-title-pen" ref={penRef} aria-hidden="true" />
       </div>
-    </div>
-  );
-}
-
-export function MusicLoader() {
-  return (
-    <div className="music-loader" role="status" aria-label="Loading">
-      {Array.from({ length: 3 }, (_, index) => (
-        <span key={index} className="music-loader-icon" aria-hidden="true">
-          {/* A metronome, not a note glyph: it is the app's own tempo/beat
-              vocabulary, and the landing page keeps the musical notation.
-              `currentColor` themes it from the surface that holds it — green
-              on the app's page, white on the brand splash, brand ink in the
-              native opening — so it never introduces a second palette. */}
-          <svg viewBox="0 0 100 100" fill="currentColor">
-            <ellipse
-              transform="rotate(-21.283 49.994 75.642)"
-              cx="50"
-              cy="75.651"
-              rx="19.347"
-              ry="16.432"
-            />
-            <path d="M58.474 7.5h10.258v63.568H58.474z" />
-          </svg>
-        </span>
-      ))}
     </div>
   );
 }
@@ -157,8 +148,8 @@ export function MusicLoader() {
  * attribution, so switching between a short line and a long one does not jog
  * the logo above it.
  *
- * No animation: it is text on a loading screen, and the loader or splash title
- * beside it is already moving. It therefore needs no reduced-motion branch.
+ * No animation: it is text on a loading screen, and the loading title beside
+ * it is already moving. It therefore needs no reduced-motion branch.
  */
 export function LoadingQuote({
   tone = "onBrand",
@@ -201,8 +192,8 @@ export function LoadingQuote({
  *
  * iOS cannot animate its launch storyboard, so the first thing the app can own
  * is this short branded handoff once the web view is alive. It uses the same
- * loader and staff motif as the in-app loading surfaces, which keeps the app
- * feeling like one product rather than a separate shell.
+ * title and staff motif as the in-app loading surfaces, with a shorter write
+ * so the title finishes before the handoff fades.
  */
 export function NativeOpeningScreen({ leaving = false }: { leaving?: boolean }) {
   return (
@@ -226,9 +217,7 @@ export function NativeOpeningScreen({ leaving = false }: { leaving?: boolean }) 
           </p>
         </div>
         {/* The overlay already has the status role and its own label. */}
-        <div aria-hidden="true">
-          <MusicLoader />
-        </div>
+        <LoadingTitle writeMs={1000} />
         <LoadingQuote className="mt-1 max-w-xs" />
       </div>
     </div>
@@ -241,7 +230,7 @@ export function Splash({ label = "Loading…" }: { label?: string }) {
     <div className="safe-t flex h-full flex-col items-center justify-center gap-4 bg-band px-8 text-center text-white">
       <img src="/logo.svg" alt="" className="h-16 w-16 opacity-95" />
       <div>
-        <SplashTitle />
+        <LoadingTitle />
         <p className="mt-1 text-sm text-white/70">{label}</p>
       </div>
       <LoadingQuote />

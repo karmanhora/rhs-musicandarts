@@ -102,10 +102,12 @@ independent timings.
   13 December 2026), the 0.99 press, no lift and no backdrop blur. The
   reference's travelling shadows, amber lamp and Play / Stop switch are not
   carried over. Enter keeps the package's own short fade-in.
-- **The full-screen loading splash.** It reuses the title card's wordmark: the
-  title writes on once with the same mask and gold pen (1.5s), then drifts 7px
-  over 7s. Reduced motion starts it fully written and still. The quote stays
-  static; the route-level skeleton keeps its metronome loader.
+- **The full-screen loading splash and route skeleton.** Both reuse the title
+  card's wordmark: the title writes on once with the same mask and pen (1.5s),
+  then drifts 7px over 7s. The splash uses the gold wordmark on the brand panel;
+  the skeleton uses `--cue-green` on the page. Reduced motion starts both fully
+  written and still. The native opening handoff uses the same gold title with a
+  shorter 1s write. The quote stays static.
 - **The landing page has nothing else to animate.** The one line of notice under
   the card is static (owner request, 13 December 2026).
 

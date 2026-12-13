@@ -146,12 +146,13 @@ inside these limits:
 - **Picked once per mount, never on a timer.** Text does not move under a
   reader's eyes, and being random is decoration rather than information —
   nothing in the product depends on which line appears.
-- **No motion of its own,** so it needs no reduced-motion branch; the title or
-  loader beside it is the only thing that moves. The full-screen `Splash` uses
-  the title card's wordmark: "RHS Attendance" writes on with the same gold
-  gradient and pen mask as the opening title, then drifts 7px over 7s. Reduced
-  motion starts it fully written and still. The route-level `RouteSkeleton`
-  keeps its compact metronome loader.
+- **No motion of its own,** so it needs no reduced-motion branch; the title
+  above it is the only thing that moves. Both loading surfaces use the title
+  card's wordmark: "RHS Attendance" writes on with the same pen mask as the
+  opening title, then drifts 7px over 7s. The `Splash` uses the intro's gold
+  gradient on the brand panel; the `RouteSkeleton` uses solid `--cue-green` on
+  the page, where it keeps AA contrast in both themes. Reduced motion starts
+  the title fully written and still.
 - **It holds AA contrast on both surfaces:** 8.88:1 for the sentence and
   5.55–6.17:1 for the gold attribution on the green splash, 6.05–9.36:1 and
   4.81–9.12:1 on the app's page, in light and dark (measured on the rendered
@@ -167,11 +168,11 @@ replacement clip and its 7.0–9.2 s write-on; see `src/components/IntroVideo/`)
 its gold-on-dark sky, with "RHS Attendance" written on over the last frame in
 Great Vibes and the program line under it in Cinzel. It is a deliberate
 exception to the literal-colour rule: those colours and the two title fonts
-(both OFL) live in `IntroVideo.css` and `public/fonts/`. The full-screen loading
-splash reuses the same gold-gradient wordmark in `loading-title-*` in
-`src/index.css` (owner request, 13 December 2026), so that block is the one
-other place the title colours appear; Great Vibes is used there and Cinzel stays
-with the title card. Its
+(both OFL) live in `IntroVideo.css` and `public/fonts/`. The loading surfaces
+reuse the same wordmark in `loading-title-*` in `src/index.css` (owner request,
+13 December 2026): gold on the brand panel, `--cue-green` on the page. That
+block is the one other place the title colours appear; Great Vibes is used
+there and Cinzel stays with the title card. Its
 three controls are its second recorded exception: since the owner chose the
 [amplifier reference](UIVERSE_COMPONENTS.md) on 13 December 2026,
 `src/index.css` builds them as a small amp — a woven, gold-piped face for
