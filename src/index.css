@@ -89,6 +89,16 @@
    * accent that reads on paper (#c7912c) only reaches 3.6:1 there. */
   --cue-gold-on-brand: #e5b64f;
 
+  /*
+   * The public landing page (docs/DESIGN_SYSTEM.md) — the title card's surface
+   * and its ivory text, and the only place these two exist. They are channel
+   * triples rather than hex so an alpha can be written as
+   * `rgb(var(--cue-house-dark) / 96%)`; the surface is the darkened house in
+   * both themes, so neither has a dark counterpart.
+   */
+  --cue-house-ink: 244 242 230; /* brand ink, reused as light */
+  --cue-house-dark: 4 14 10; /* the card's near-black */
+
   --cue-present: #1e4a32;
   --cue-present-bg: #e6efe7;
   --cue-late: #9c5b16;
@@ -294,47 +304,6 @@
 .group:hover .cue-nudge,
 .group:focus-visible .cue-nudge {
   transform: translateX(3px);
-}
-
-/*
- * The Instagram link on the programs: a raised tile that tips back and lifts
- * its glyph on hover or keyboard focus (Uiverse "social" set, javierBarroso).
- */
-.instagram-chip {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 50px;
-  height: 50px;
-  border-radius: 5px;
-  transform-style: preserve-3d;
-  box-shadow:
-    inset 1px 1px 2px #fff,
-    0 0 5px #4442;
-  transition: all 0.3s cubic-bezier(0.68, 0.85, 0.265, 1.85);
-}
-
-/* The white inset highlight reads as an outline on the dark panel; keep the soft drop only. */
-.dark .instagram-chip {
-  box-shadow: 0 0 5px #4442;
-}
-
-.instagram-chip svg {
-  height: 1em;
-  font-size: 20px;
-  transition: transform 0.5s cubic-bezier(0.68, -0.85, 0.265, 1.55);
-}
-
-.instagram-chip:hover,
-.instagram-chip:focus-visible {
-  background-color: white;
-  transform: perspective(180px) rotateX(60deg) translateY(2px);
-  box-shadow: 0px 10px 10px #ff00ff;
-}
-
-.instagram-chip:hover svg,
-.instagram-chip:focus-visible svg {
-  transform: translate3d(0px, 20px, 30px) perspective(80px) rotateX(-60deg) translateY(2px) translateZ(10px);
 }
 
 /* A status that changed lands with one short pop, keyed by its value. */
@@ -1152,23 +1121,6 @@ html.native-app nav * {
 /* A group of rows that share one panel: the list, not the card, is the unit. */
 .cue-list > * + * {
   border-top: 1px solid var(--cue-line);
-}
-
-/*
- * The public landing page's note swarm (src/components/notes/).
- *
- * One fixed, transparent canvas behind every surface on that page; the engines
- * that draw it are lazy chunks and are described in docs/MOTION.md. It is an
- * intentional, landing-page-only exception to the "no scattered music glyphs"
- * rule in docs/DESIGN_SYSTEM.md — nowhere else in the product draws one.
- *
- * The canvas is excluded from print: a paper copy should cost ink for words,
- * not for a swarm.
- */
-@media print {
-  canvas[data-notes-field] {
-    display: none;
-  }
 }
 
 .hairline-t {
@@ -2003,19 +1955,260 @@ html.native-app nav * {
     transform: none;
   }
 
-  .instagram-chip,
-  .instagram-chip svg {
-    transition: none;
-  }
-
-  .instagram-chip:hover,
-  .instagram-chip:focus-visible,
-  .instagram-chip:hover svg,
-  .instagram-chip:focus-visible svg {
-    transform: none;
-  }
-
   ::view-transition-group(cue-active-tab) {
     animation-duration: 0.001ms !important;
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/* The public landing page.
+ *
+ * The packaged title card (src/components/IntroVideo) is the whole page. Below
+ * it, one line carries the copyright and the three public notices; the old
+ * hero, member list, program cards and footer band were removed on
+ * 13 December 2026 at the owner's request ("I just want this as one web landing
+ * page"). Both surfaces sit on the same near-black house, in both themes.
+ */
+.welcome-landing {
+  min-height: 100%;
+  background-color: rgb(var(--cue-house-dark));
+}
+
+.welcome-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 1.5rem;
+  padding: 0 1.25rem;
+  background-color: rgb(var(--cue-house-dark));
+  color: rgb(var(--cue-house-ink) / 74%);
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
+.welcome-notice nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.25rem;
+}
+
+.welcome-notice a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  color: var(--cue-gold-on-brand);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.welcome-notice a:hover {
+  color: rgb(var(--cue-house-ink));
+}
+
+/* The packaged title card's controls.
+ *
+ * The card keeps its own colours and fonts for the title (IntroVideo.css, the
+ * recorded exception). Its three controls now take the shape of the
+ * "Amplifier play button" from Uiverse (dexter-st,
+ * https://uiverse.io/dexter-st/red-crab-98): a woven amp face inside gold
+ * piping. The package's markup is unchanged, so the weave is layered gradients
+ * in place of the reference's SVG filters. The dark body around the face is
+ * removed at the owner's request (13 December 2026). The reference's Play /
+ * Stop toggle, its travelling side shadows and its amber lamp are not carried
+ * over: the label is always Enter, and the app's 44px target and ivory focus
+ * ring stay (Skip and Replay keep the 0.99 press; Enter darkens its face). This
+ * is a deliberate exception to the flat-control rule,
+ * for the title card only — see docs/DESIGN_SYSTEM.md and
+ * docs/UIVERSE_COMPONENTS.md.
+ */
+
+/* Leather, piping and the woven face are mixed from the house colours and the
+ * gold accent, so the exception brings no new palette. */
+.welcome-landing {
+  --amp-face: color-mix(in srgb, rgb(var(--cue-house-ink)) 14%, rgb(var(--cue-house-dark)));
+  --amp-face-lit: color-mix(in srgb, rgb(var(--cue-house-ink)) 22%, rgb(var(--cue-house-dark)));
+  --amp-bevel:
+    inset 1px 1px 3px rgb(0 0 0 / 40%),
+    inset 2px 2px 6px rgb(0 0 0 / 35%),
+    inset 4px 4px 12px rgb(0 0 0 / 30%);
+}
+
+/* The owner's constellation settles behind the title. The package's 48% shade
+ * left the lower notes too bright at 768 and 1440, so the landing deepens it
+ * without touching the package. The title sits above this layer. */
+.welcome-landing .iv::after {
+  height: 62%;
+  background: linear-gradient(
+    to top,
+    rgb(0 0 0 / 88%) 0%,
+    rgb(0 0 0 / 62%) 55%,
+    transparent 100%
+  );
+}
+
+/* On wide screens the constellation's lowest notes reached the title. Sit the
+ * title a little lower and deepen the shade behind it; phones and portrait
+ * tablets keep the layout they already had. */
+@media (min-width: 1024px) {
+  .welcome-landing .iv-title {
+    bottom: 6vh;
+  }
+
+  .welcome-landing .iv::after {
+    height: 68%;
+    background: linear-gradient(
+      to top,
+      rgb(0 0 0 / 90%) 0%,
+      rgb(0 0 0 / 70%) 55%,
+      transparent 100%
+    );
+  }
+}
+
+/* The finished title drifts slowly at rest, then lifts a little when the
+ * pointer is over its stage. The package's own pointer effect still moves the
+ * letters; this is a whole-title layer. Reduced motion keeps it still. */
+@media (prefers-reduced-motion: no-preference) {
+  .welcome-landing .iv.is-done .iv-text {
+    animation: intro-title-float 7s ease-in-out infinite;
+  }
+
+  .welcome-landing .iv.is-done .iv-stage {
+    transition: transform 600ms var(--ease-standard);
+  }
+
+  .welcome-landing .iv.is-done .iv-stage:hover {
+    transform: translateY(-5px);
+  }
+}
+
+@keyframes intro-title-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-7px);
+  }
+}
+.welcome-landing .iv-skip,
+.welcome-landing .iv-replay,
+.welcome-landing .iv-enter {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  border: 1px solid color-mix(in srgb, var(--cue-gold) 62%, rgb(var(--cue-house-dark)));
+  border-radius: var(--radius-control);
+  background-color: var(--amp-face);
+  background-image:
+    repeating-linear-gradient(90deg, rgb(255 255 255 / 5%) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(0deg, rgb(0 0 0 / 42%) 0 1px, transparent 1px 3px),
+    linear-gradient(180deg, rgb(255 255 255 / 7%), transparent 45%);
+  color: rgb(var(--cue-house-ink) / 94%);
+  font-family: Georgia, "Times New Roman", serif;
+  font-style: italic;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+  text-shadow: 0 1px 1px rgb(0 0 0 / 65%);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.welcome-landing .iv-enter {
+  min-width: 10.5rem;
+  padding: 0.9rem 1rem;
+  border: 2px outset var(--cue-gold);
+  background-color: color-mix(in srgb, rgb(var(--cue-house-ink)) 19%, rgb(var(--cue-house-dark)));
+  background-image:
+    repeating-linear-gradient(90deg, rgb(255 255 255 / 6%) 0 1px, transparent 1px 2px),
+    repeating-linear-gradient(0deg, rgb(0 0 0 / 45%) 0 1px, transparent 1px 2px),
+    linear-gradient(180deg, rgb(255 255 255 / 8%), transparent 40%);
+  /* only the face's inner bevel; no shadow sits outside the gold piping */
+  box-shadow: var(--amp-bevel);
+  font-size: 1.25rem;
+  line-height: 1;
+  /* the package's entrance fade, then the app's control transitions */
+  transition:
+    opacity 0.8s ease 0.4s,
+    background-color var(--motion-base) var(--ease-standard),
+    box-shadow var(--motion-base) var(--ease-standard);
+}
+
+.welcome-landing .iv-skip,
+.welcome-landing .iv-replay {
+  padding: 0.5rem 0.9rem;
+  font-size: 0.875rem;
+  line-height: 1;
+  transition:
+    background-color var(--motion-base) var(--ease-standard),
+    border-color var(--motion-base) var(--ease-standard),
+    color var(--motion-base) var(--ease-standard),
+    transform var(--motion-short) var(--ease-standard);
+}
+
+.welcome-landing .iv-enter:hover,
+.welcome-landing .iv-enter:focus-visible {
+  background-color: var(--amp-face-lit);
+  /* the same face bevel, plus a warm halo drawn from the gold token */
+  box-shadow:
+    var(--amp-bevel),
+    0 0 16px 1px color-mix(in srgb, var(--cue-gold) 55%, transparent),
+    0 0 40px 8px color-mix(in srgb, var(--cue-gold) 22%, transparent);
+}
+
+.welcome-landing .iv-skip:hover,
+.welcome-landing .iv-skip:focus-visible,
+.welcome-landing .iv-replay:hover,
+.welcome-landing .iv-replay:focus-visible {
+  border-color: color-mix(in srgb, var(--cue-gold) 78%, white);
+  background-color: var(--amp-face-lit);
+  color: rgb(var(--cue-house-ink));
+}
+
+/* The site's shared focus ring is a dark green in light mode, which vanishes on
+ * the card's near-black. The house ivory does the same job with a clear edge. */
+.welcome-landing .iv-skip:focus-visible,
+.welcome-landing .iv-replay:focus-visible,
+.welcome-landing .iv-enter:focus-visible {
+  outline: 2px solid rgb(var(--cue-house-ink) / 92%);
+  outline-offset: 3px;
+}
+
+.welcome-landing .iv-skip:active,
+.welcome-landing .iv-replay:active {
+  transform: scale(0.99);
+}
+
+/* The amp presses by darkening its face. It does not scale, so the gold piping
+ * and the weave keep their exact geometry. */
+.welcome-landing .iv-enter:active {
+  background-color: color-mix(in srgb, var(--amp-face) 84%, black);
+}
+
+/* Enter: the title card moves toward the viewer and fades, then sign-in lands
+ * with its own staged entrance. 420ms is the landing's one route-timing
+ * exception; reduced motion navigates at once, before this class is set. */
+.welcome-landing.is-leaving {
+  pointer-events: none;
+}
+
+.welcome-landing.is-leaving .iv {
+  /* a symmetric ease so the card stays visible for the whole 420ms, instead of
+   * the UI ease's fast start leaving a dark wait before sign-in */
+  animation: intro-door-zoom 420ms cubic-bezier(0.45, 0, 0.55, 1) both;
+}
+
+.welcome-landing.is-leaving .welcome-notice {
+  opacity: 0;
+  transition: opacity var(--motion-long) var(--ease-standard);
+}
+
+@keyframes intro-door-zoom {
+  to {
+    opacity: 0;
+    transform: scale(1.08);
   }
 }

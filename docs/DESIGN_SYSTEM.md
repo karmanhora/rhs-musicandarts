@@ -5,8 +5,7 @@
 Cue Desk treats the app as a rehearsal-room operations tool: event first, status
 clearly labeled, and controls large enough to use between cues. Layouts use
 asymmetric editorial/operational hierarchy instead of repeated icon-card grids.
-The landing page uses a labeled example roster, not a claim that sample
-attendance is live.
+Sample data is labeled as sample, never presented as live attendance.
 
 ## Color
 
@@ -154,39 +153,51 @@ inside these limits:
   4.81–9.12:1 on the app's page, in light and dark (measured on the rendered
   elements, floor 4.5:1).
 
-## Landing-page exception: the note field
+## Landing-page exception: the opening footage
 
-`src/screens/WelcomeScreen.tsx` alone may carry a full-viewport swarm of
-notation, drawn by `src/components/notes/`. It is a deliberate, single exception
-to the "no scattered music glyphs" rule above; no other screen draws one. It
-stays inside these limits:
+### The packaged title card (13 December 2026)
 
-- **It is decoration, not information.** The canvas is `aria-hidden` with
-  `pointer-events: none`, and it carries no text, numbers or state. The page
-  reads completely — and works completely — without it.
-- **Notes are flat, crisp and slightly varied in opacity.** No gradient, no
-  glow, no blur, no shadow, and no glass.
-- **Colours come from the palette variables above** (`--cue-gold`,
-  `--cue-gold-on-brand`, `--cue-leaf`, `--cue-mint`, `--cue-stage-ink`), resolved
-  with `getComputedStyle` and re-read when the theme flips. Nothing is
-  hardcoded. Two of the five are near-white tints that would vanish on the cream
-  page, so `src/components/notes/palette.ts` mixes those toward `--cue-ink` until
-  each clears a visibility floor against `--cue-page`: a note may be faint, but
-  it must never be invisible in either theme.
-- **Readable pockets.** Elements tagged `data-notes-calm` mark the places a
-  reader is working. Inside them notes fall to roughly a fifth of their opacity,
-  so no heading, paragraph or control competes with motion. Unused slots stay
-  degenerate; up to six are supported.
-- **The green hero panel stays opaque.** It is the strongest calm zone there is:
-  the field never sits behind the headline or the hero buttons, which keeps those
-  at full AA contrast regardless of the animation. Notes are densest in the
-  masthead, the margins and the stretches between sections.
-- **Reduced motion is a still picture.** One static, sparse frame; no drifting,
-  no pointer response, no bursts.
-- **It is verified by pixels, not by eye.** `npx vgpu check` validates both
-  shaders, and a headless harness renders the real `notes.wgsl` on an adapter and
-  asserts on the readback: coverage, palette variety, vertex-shader motion, the
-  calm fade, the pointer push, the click burst and its expiry.
+The page's first full-screen section is the owner-supplied intro package
+(`src/components/IntroVideo/IntroVideo.jsx`, kept as shipped except the owner's
+replacement clip and its 7.0–9.2 s write-on; see `src/components/IntroVideo/`). It is a title card, not a second art direction:
+its gold-on-dark sky, with "RHS Attendance" written on over the last frame in
+Great Vibes and the program line under it in Cinzel. It is a deliberate
+exception to the literal-colour rule: those colours and the two title fonts
+(both OFL) live in `IntroVideo.css` and `public/fonts/`, and nowhere else. Its
+three controls are its second recorded exception: since the owner chose the
+[amplifier reference](UIVERSE_COMPONENTS.md) on 13 December 2026,
+`src/index.css` builds them as a small amp — a woven, gold-piped face for
+Enter, and matching leather plaques for Skip and Replay, every label in Georgia
+italic. That is the only place the app allows a woven texture and an italic
+serif label. The dark body that framed the face in the reference was removed at
+the owner's request (13 December 2026), which also leaves a soft gold glow as
+the only light on hover and keyboard focus. The colours are mixed from the
+house and gold tokens, and the 44px target and ivory focus ring are the app's;
+Skip and Replay keep the 0.99 press, while Enter darkens its face. The
+package's markup is unchanged. Enter is the 20px control;
+Skip and Replay are the 14px pair. It
+plays once per session
+(`sessionStorage['rhs-intro-seen']`); reduced motion gets the final frame and no
+pointer effects; Skip is always on screen.
+
+### Nothing below it
+
+There is no second section. The title card is the whole public front door
+(owner request, 13 December 2026: "I just want this as one web landing page").
+The still hero, the member list, the program cards and the footer band were
+removed with `src/components/house/HouseHero.tsx` and `public/intro/hero.jpg`.
+
+One line sits under the card: the copyright, then Privacy Policy, Terms of Use
+and Copyright & Licensing. It is on the same near-black house as the card, in
+both themes, and it is the only other element on the page. The notices must stay
+one tap from the front door
+([privacy/WEBSITE_LEGAL_CHANGES.md](privacy/WEBSITE_LEGAL_CHANGES.md)).
+
+That keeps the exception narrow: the title card is the only screen allowed to
+play footage, and no image appears outside it. Two house colours remain in
+`:root` — `--cue-house-ink` and `--cue-house-dark` — as channel triples, because
+the surface is the darkened house in both themes. No gradient, glow or second
+art direction appears anywhere else.
 
 ## Page treatments (personal background)
 
