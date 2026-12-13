@@ -1193,6 +1193,72 @@ html.native-app nav * {
   }
 }
 
+/* The web sign-out veil. It covers the app while the session clears and the
+ * intro page mounts, then fades away. The gold light is the one breath. */
+.signout-breath {
+  position: fixed;
+  inset: 0;
+  z-index: 9998;
+  overflow: hidden;
+  background: var(--cue-brand-panel);
+  pointer-events: none;
+  animation: signout-veil-in 280ms var(--ease-standard) both;
+}
+
+.signout-breath::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 42%;
+  width: min(78vw, 560px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgb(240 205 120 / 24%),
+    rgb(240 205 120 / 8%) 38%,
+    transparent 70%
+  );
+  transform: translate(-50%, -50%);
+  animation: signout-glow 1300ms var(--ease-standard) both;
+}
+
+.signout-breath[data-phase="revealing"] {
+  animation: signout-veil-out 760ms var(--ease-standard) both;
+}
+
+@keyframes signout-veil-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes signout-veil-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes signout-glow {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.86);
+  }
+  45% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.55;
+    transform: translate(-50%, -50%) scale(1.08);
+  }
+}
+
 /* The loading surfaces use the title card's wordmark. It is visible at once:
  * a soft glow keeps it alive at rest and brightens under a pointer or finger.
  * There is no pen reveal and no drift, so even a brief wait shows the title.

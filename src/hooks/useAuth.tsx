@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import type { Session, User } from "@supabase/supabase-js";
@@ -222,6 +222,21 @@ const initialAuthLinkError = takeExpiredLinkNotice();
 /** The `auth.uid()` PostHog currently knows, so identify runs once per sign-in, not per token refresh. */
 let identifiedUserId: string | null = null;
 
+type SignOutPhase = "covering" | "revealing";
+
+/** The web sign-out veil: let it cover, then let the intro page arrive under it. */
+const SIGN_OUT_HOLD_MS = 560;
+const SIGN_OUT_MIN_HOLD_MS = 160;
+const SIGN_OUT_REVEAL_MS = 800;
+
+function motionIsReduced(): boolean {
+  if (typeof window === "undefined") return false;
+  return (
+    !!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ||
+    document.documentElement.classList.contains("reduce-motion")
+  );
+}
+
 /**
  * Tie PostHog to the signed-in account by its opaque `auth.uid()` only — never
  * an email or a name, which are student PII. Covers a fresh login and a reload
@@ -268,6 +283,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const value = new URL(window.location.href).searchParams.get("account_type");
     return value === "student" || value === "teacher" ? value : null;
   });
+  const [signOutRequested, setSignOutRequested] = useState(false);
+  const [signOutPhase, setSignOutPhase] = useState<SignOutPhase | null>(null);
+  const signOutStartedAt = useRef(0);
 
   useEffect(() => {
     let active = true;
@@ -301,6 +319,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       data.subscription.unsubscribe();
     };
   }, []);
+
+  // A deliberate web sign-out belongs on the intro page, not on whichever app
+  // screen happened to be open. `replace` keeps a signed-in screen out of the
+  // Back history. Session expiry is not covered: it has no safe destination to
+  // invent and must not use this flag.
+  useEffect(() => {
+    if (!signOutRequested || status !== "signed-out") return;
+    setSignOutRequested(false);
+    if (!isNativeApp()) navigate("/", { replace: true, viewTransition: false });
+  }, [signOutRequested, status, navigate]);
+
+  // Hold the veil until the session is gone and the landing has had a moment
+  // to mount, then hand over to the CSS fade.
+  useEffect(() => {
+    if (signOutPhase !== "covering" || status !== "signed-out") return undefined;
+    const elapsed = performance.now() - signOutStartedAt.current;
+    const wait = Math.max(SIGN_OUT_MIN_HOLD_MS, SIGN_OUT_HOLD_MS - elapsed);
+    const id = window.setTimeout(() => setSignOutPhase("revealing"), wait);
+    return () => window.clearTimeout(id);
+  }, [signOutPhase, status]);
+
+  useEffect(() => {
+    if (signOutPhase !== "revealing") return undefined;
+    const id = window.setTimeout(() => setSignOutPhase(null), SIGN_OUT_REVEAL_MS);
+    return () => window.clearTimeout(id);
+  }, [signOutPhase]);
 
   useEffect(() => {
     if (!isNativeApp()) return;
@@ -511,8 +555,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const signOut = useCallback(async () => {
+    const web = !isNativeApp();
+    if (web) {
+      setSignOutRequested(true);
+      if (!motionIsReduced()) {
+        signOutStartedAt.current = performance.now();
+        setSignOutPhase("covering");
+      }
+    }
+
     try {
-      await supabase.auth.signOut();
+      const { error } = await supabase.auth.signOut();
+      if (error) {
+        // Keep the person on the screen they were on rather than leaving them
+        // under a veil for a sign-out that did not happen.
+        setSignOutRequested(false);
+        setSignOutPhase(null);
+      }
+    } catch (error) {
+      setSignOutRequested(false);
+      setSignOutPhase(null);
+      throw error;
     } finally {
       // On a shared school device the next person must never see the previous
       // one's theme or background — not even for the frame before this screen
@@ -664,7 +727,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     ]
   );
 
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  return (
+    <AuthContext.Provider value={value}>
+      {children}
+      {signOutPhase ? (
+        <div className="signout-breath" data-phase={signOutPhase} aria-hidden="true" />
+      ) : null}
+    </AuthContext.Provider>
+  );
 }
 
 /** The signed-in session. Only valid inside `<AuthProvider>`. */

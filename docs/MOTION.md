@@ -33,6 +33,12 @@ independent timings.
   over 420ms, then opens sign-in on its existing staged entrance. Reduced
   motion opens sign-in at once. This is the landing's one exception to the
   route timings.
+- **Sign-out (web):** a deep-green veil fades in over 280ms, holds until the
+  session has cleared and the intro page has mounted (at least 560ms), then
+  fades out over 760ms. A soft gold light blooms once behind it. The route is
+  replaced with `/`, so signing out from any screen lands on the intro page.
+  Reduced motion skips the veil and opens the intro at once. The native app
+  keeps its own sign-in screen and does not use this veil.
 - **Navigation:** The active bottom-tab underline uses one shared element name,
   so it moves between tabs during supported View Transitions. It remains a
   static active-state underline when the API is unavailable.
