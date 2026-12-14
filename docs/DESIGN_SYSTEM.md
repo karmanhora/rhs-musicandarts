@@ -189,6 +189,16 @@ plays once per session
 (`sessionStorage['rhs-intro-seen']`); reduced motion gets the final frame and no
 pointer effects; Skip is always on screen.
 
+### The sign-out outro (14 December 2026)
+
+The web sign-out stays in the same film world while the session clears. The
+brand panel is the opaque veil; the owner's silent 6.0 s clip fills it; and
+"See you soon" uses Great Vibes in `--cue-gold`. The Skip control is a 44 px
+plaque built from the same house and gold tokens; its hover, focus and press
+states are the app's. No new palette or hardcoded colour is added — the
+clip's own colours belong to the footage. This reuses the title card's
+recorded gold and font exception above.
+
 ### Nothing below it
 
 There is no second section. The title card is the whole public front door

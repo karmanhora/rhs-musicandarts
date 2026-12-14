@@ -627,8 +627,17 @@ export function routeSupabase(page) {
  */
 export async function signIn(page) {
   const expiresAt = Math.floor(Date.now() / 1000) + 60 * 60 * 24 * 7;
+  // auth-js decodes the JWT before it restores a session with setSession().
+  // A plain fixture string has no exp and is treated as expired.
+  const accessToken = [
+    Buffer.from(JSON.stringify({ alg: "none", typ: "JWT" })).toString("base64url"),
+    Buffer.from(
+      JSON.stringify({ exp: expiresAt, sub: USER_ID, email: profile.email })
+    ).toString("base64url"),
+    "qa-fixture",
+  ].join(".");
   const session = {
-    access_token: "qa-fixture-access-token",
+    access_token: accessToken,
     token_type: "bearer",
     expires_in: 60 * 60 * 24 * 7,
     expires_at: expiresAt,

@@ -5,6 +5,7 @@ import type { Session, User } from "@supabase/supabase-js";
 import type { AuthAudience } from "../lib/constants";
 import { getSignupAccountType, setSignupAccountType } from "../lib/rpc";
 import { clearAppearanceCache } from "../lib/personalization";
+import { SignOutOutro } from "../components/SignOutOutro";
 import { supabase } from "../lib/supabase";
 import posthog, {
   clearOtherPostHogIdentity,
@@ -226,7 +227,6 @@ type SignOutPhase = "covering" | "revealing";
 
 /** The web sign-out veil: let it cover, then let the intro page arrive under it. */
 const SIGN_OUT_HOLD_MS = 560;
-const SIGN_OUT_MIN_HOLD_MS = 160;
 const SIGN_OUT_REVEAL_MS = 800;
 
 function motionIsReduced(): boolean {
@@ -285,6 +285,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   });
   const [signOutRequested, setSignOutRequested] = useState(false);
   const [signOutPhase, setSignOutPhase] = useState<SignOutPhase | null>(null);
+  const [signOutOutroDone, setSignOutOutroDone] = useState(false);
   const signOutStartedAt = useRef(0);
 
   useEffect(() => {
@@ -330,15 +331,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!isNativeApp()) navigate("/", { replace: true, viewTransition: false });
   }, [signOutRequested, status, navigate]);
 
-  // Hold the veil until the session is gone and the landing has had a moment
-  // to mount, then hand over to the CSS fade.
+  // The veil stays until the session is gone and the outro is over (ended,
+  // failed, skipped, or never started inside its 2.5 s fallback). The old
+  // minimum cover still applies so a quick failure never flashes the app.
   useEffect(() => {
-    if (signOutPhase !== "covering" || status !== "signed-out") return undefined;
+    if (signOutPhase !== "covering" || status !== "signed-out" || !signOutOutroDone) {
+      return undefined;
+    }
     const elapsed = performance.now() - signOutStartedAt.current;
-    const wait = Math.max(SIGN_OUT_MIN_HOLD_MS, SIGN_OUT_HOLD_MS - elapsed);
+    const wait = Math.max(0, SIGN_OUT_HOLD_MS - elapsed);
+    if (wait === 0) {
+      setSignOutPhase("revealing");
+      return undefined;
+    }
     const id = window.setTimeout(() => setSignOutPhase("revealing"), wait);
     return () => window.clearTimeout(id);
-  }, [signOutPhase, status]);
+  }, [signOutPhase, status, signOutOutroDone]);
 
   useEffect(() => {
     if (signOutPhase !== "revealing") return undefined;
@@ -555,34 +563,63 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const signOut = useCallback(async () => {
+    const savedSession = session;
     const web = !isNativeApp();
-    if (web) {
-      setSignOutRequested(true);
-      if (!motionIsReduced()) {
-        signOutStartedAt.current = performance.now();
-        setSignOutPhase("covering");
-      }
+    if (web && !motionIsReduced()) {
+      signOutStartedAt.current = performance.now();
+      setSignOutOutroDone(false);
+      setSignOutPhase("covering");
     }
+
+    // supabase-js removes the local session even when the server refuses a
+    // global sign-out (500, 502, a dropped connection). Keep the tokens from
+    // before the attempt so a failed request does not become a sign-out.
+    const restoreSavedSession = async (): Promise<boolean> => {
+      if (!savedSession) return false;
+      try {
+        const { error } = await supabase.auth.setSession({
+          access_token: savedSession.access_token,
+          refresh_token: savedSession.refresh_token,
+        });
+        return !error;
+      } catch {
+        return false;
+      }
+    };
+
+    // One recovery path for a returned error and an unexpected throw: drop
+    // the veil and video, then put the person's own session back. Only clear
+    // the appearance cache if even that is impossible.
+    const recover = async () => {
+      setSignOutRequested(false);
+      setSignOutOutroDone(false);
+      setSignOutPhase(null);
+      if (!(await restoreSavedSession())) clearAppearanceCache();
+    };
 
     try {
       const { error } = await supabase.auth.signOut();
       if (error) {
-        // Keep the person on the screen they were on rather than leaving them
-        // under a veil for a sign-out that did not happen.
-        setSignOutRequested(false);
-        setSignOutPhase(null);
+        await recover();
+        return;
       }
-    } catch (error) {
-      setSignOutRequested(false);
-      setSignOutPhase(null);
-      throw error;
-    } finally {
+
+      // Only a real sign-out may ask the provider to open the intro. The old
+      // flag was set before the request, so a failed request could race the
+      // navigation and send the person to `/` after a 500.
+      if (web) setSignOutRequested(true);
       // On a shared school device the next person must never see the previous
       // one's theme or background — not even for the frame before this screen
       // unmounts. The saved choices live on the server and come back on the
       // next sign-in; only this device's copy is forgotten.
       clearAppearanceCache();
+    } catch {
+      await recover();
     }
+  }, [session]);
+
+  const handleSignOutOutroFinished = useCallback(() => {
+    setSignOutOutroDone(true);
   }, []);
 
   const sendPasswordReset = useCallback(async (email: string) => {
@@ -731,7 +768,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     <AuthContext.Provider value={value}>
       {children}
       {signOutPhase ? (
-        <div className="signout-breath" data-phase={signOutPhase} aria-hidden="true" />
+        <div
+          className="signout-breath"
+          data-phase={signOutPhase}
+          role="status"
+          aria-label="Signing out"
+        >
+          <SignOutOutro phase={signOutPhase} onFinished={handleSignOutOutroFinished} />
+        </div>
       ) : null}
     </AuthContext.Provider>
   );

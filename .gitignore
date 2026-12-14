@@ -59,6 +59,7 @@ mobile/.build/
 
 # Raw footage and working clips at the project root. The site ships only the
 # encoded files in public/intro/.
+raw/
 /*.mp4
 
 # Scratch screenshots and screen recordings from local testing.

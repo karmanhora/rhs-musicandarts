@@ -33,12 +33,18 @@ independent timings.
   over 420ms, then opens sign-in on its existing staged entrance. Reduced
   motion opens sign-in at once. This is the landing's one exception to the
   route timings.
-- **Sign-out (web):** a deep-green veil fades in over 280ms, holds until the
-  session has cleared and the intro page has mounted (at least 560ms), then
-  fades out over 760ms. A soft gold light blooms once behind it. The route is
-  replaced with `/`, so signing out from any screen lands on the intro page.
-  Reduced motion skips the veil and opens the intro at once. The native app
-  keeps its own sign-in screen and does not use this veil.
+- **Sign-out (web):** the deep-green veil is opaque from the first frame. A
+  silent 6.0 s clip fades in over it and fills the viewport, played once.
+  Skip (or Escape) ends it. "See you soon" fades in at 65% of the clip's real
+  duration, in Great Vibes. The covering phase lasts until the session is gone
+  and the clip has ended, failed, been skipped, or failed to start within
+  2.5 s. Then the overlay fades out over `SIGN_OUT_REVEAL_MS` (800 ms) while
+  the intro page is already mounted underneath at `/`. A failed sign-out
+  removes the overlay at once, restores the session auth-js dropped locally,
+  and keeps the person on their screen; if that restore is impossible, the
+  ordinary signed-out screen follows. Reduced motion skips the veil and opens
+  the intro at once; the native app keeps its own sign-in screen and does not
+  use this veil.
 - **Navigation:** The active bottom-tab underline uses one shared element name,
   so it moves between tabs during supported View Transitions. It remains a
   static active-state underline when the API is unavailable.

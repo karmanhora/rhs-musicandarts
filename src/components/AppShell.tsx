@@ -28,6 +28,7 @@ import { useAuth } from "../hooks/useAuth";
 import { useDark } from "../hooks/useDark";
 import { usePreferences } from "../hooks/usePreferences";
 import { useFeedbackOwner } from "../hooks/useFeedbackOwner";
+import { prefetchOutro } from "./SignOutOutro";
 import { ProgramSwitcher } from "./ProgramSwitcher";
 import { NotificationCenter } from "./NotificationCenter";
 import {
@@ -124,6 +125,13 @@ export function AppShell() {
       window.removeEventListener("offline", off);
     };
   }, []);
+
+  // The account sheet is the only route to Sign out. Start the silent clip
+  // while the person reads the sheet, so the tap does not wait on a 1920px
+  // download over the school network. The helper runs once per page.
+  useEffect(() => {
+    if (accountOpen) prefetchOutro();
+  }, [accountOpen]);
 
   const items = navItems({ isStaff: app.isStaff, isDirector: app.isDirector });
   const name = app.profile?.display_name || app.profile?.full_name || "Member";

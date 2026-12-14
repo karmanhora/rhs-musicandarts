@@ -1193,16 +1193,17 @@ html.native-app nav * {
   }
 }
 
-/* The web sign-out veil. It covers the app while the session clears and the
- * intro page mounts, then fades away. The gold light is the one breath. */
+/* The web sign-out veil. It is opaque from the first frame: on a shared
+ * computer the previous person's screen must never stay visible. The silent
+ * outro fades in over it, then the veil fades away over the landing page. */
 .signout-breath {
   position: fixed;
   inset: 0;
   z-index: 9998;
   overflow: hidden;
   background: var(--cue-brand-panel);
-  pointer-events: none;
-  animation: signout-veil-in 280ms var(--ease-standard) both;
+  pointer-events: auto;
+  isolation: isolate;
 }
 
 .signout-breath::before {
@@ -1215,25 +1216,103 @@ html.native-app nav * {
   border-radius: 50%;
   background: radial-gradient(
     circle,
-    rgb(240 205 120 / 24%),
-    rgb(240 205 120 / 8%) 38%,
+    color-mix(in srgb, var(--cue-gold) 24%, transparent),
+    color-mix(in srgb, var(--cue-gold) 8%, transparent) 38%,
     transparent 70%
   );
   transform: translate(-50%, -50%);
   animation: signout-glow 1300ms var(--ease-standard) both;
 }
 
-.signout-breath[data-phase="revealing"] {
-  animation: signout-veil-out 760ms var(--ease-standard) both;
+.signout-outro-video {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 320ms var(--ease-standard);
 }
 
-@keyframes signout-veil-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
+.signout-outro-video.is-ready {
+  opacity: 1;
+}
+
+.signout-see-you {
+  position: absolute;
+  left: 50%;
+  bottom: clamp(4.25rem, 16vh, 9rem);
+  z-index: 2;
+  margin: 0;
+  transform: translateX(-50%);
+  color: var(--cue-gold);
+  font-family: 'Great Vibes', 'Snell Roundhand', 'Apple Chancery', cursive;
+  font-size: clamp(2.4rem, 7.5vw, 4.75rem);
+  font-weight: 400;
+  line-height: 1.05;
+  letter-spacing: 0.01em;
+  text-align: center;
+  white-space: nowrap;
+  text-shadow: 0 2px 22px color-mix(in srgb, var(--cue-brand-panel) 82%, transparent);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 600ms var(--ease-standard);
+}
+
+.signout-see-you.is-visible {
+  opacity: 1;
+}
+
+.signout-skip {
+  position: absolute;
+  right: max(1rem, env(safe-area-inset-right));
+  bottom: max(1rem, env(safe-area-inset-bottom));
+  z-index: 3;
+  display: inline-flex;
+  min-width: 44px;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  padding: 0.5rem 0.9rem;
+  border: 1px solid color-mix(in srgb, var(--cue-gold) 62%, var(--cue-brand-panel));
+  border-radius: var(--radius-control);
+  background-color: color-mix(in srgb, var(--cue-brand-panel) 72%, transparent);
+  color: var(--cue-gold);
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 0.875rem;
+  font-style: italic;
+  font-weight: 700;
+  line-height: 1;
+  text-shadow: 0 1px 1px color-mix(in srgb, var(--cue-brand-panel) 65%, transparent);
+  cursor: pointer;
+  transition:
+    background-color var(--motion-base) var(--ease-standard),
+    border-color var(--motion-base) var(--ease-standard),
+    color var(--motion-base) var(--ease-standard),
+    transform var(--motion-short) var(--ease-standard);
+}
+
+.signout-skip:hover,
+.signout-skip:focus-visible {
+  border-color: var(--cue-gold);
+  background-color: var(--cue-gold);
+  color: var(--cue-brand-panel);
+  text-shadow: none;
+  box-shadow: 0 0 20px color-mix(in srgb, var(--cue-gold) 18%, transparent);
+}
+
+.signout-skip:focus-visible {
+  outline: 2px solid var(--cue-gold);
+  outline-offset: 3px;
+}
+
+.signout-skip:active {
+  transform: scale(0.99);
+}
+
+.signout-breath[data-phase="revealing"] {
+  animation: signout-veil-out 800ms var(--ease-standard) both;
 }
 
 @keyframes signout-veil-out {

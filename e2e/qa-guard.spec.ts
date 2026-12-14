@@ -530,8 +530,48 @@ test.describe("sign-out handoff", () => {
     await expect(veil).toBeVisible();
     await expect(page).toHaveURL("/");
     await expect(page.locator(".welcome-landing")).toBeVisible();
-    await expect(veil).toHaveCount(0, { timeout: 5_000 });
+    // The outro is about 6 s, then the 800 ms reveal. Five seconds is too short.
+    await expect(veil).toHaveCount(0, { timeout: 20_000 });
     await expect(page.locator(".welcome-notice")).toBeVisible();
+  });
+
+  test("Skip ends the outro and lands on the intro page", async ({ page }) => {
+    const sheet = await openAccountSheet(page);
+    await sheet.getByRole("button", { name: "Sign out", exact: true }).click();
+
+    const veil = page.locator(".signout-breath");
+    await expect(veil).toBeVisible();
+    const skip = veil.getByRole("button", { name: "Skip", exact: true });
+    await expect(skip).toBeVisible();
+    await skip.click();
+
+    await expect(page).toHaveURL("/");
+    await expect(page.locator(".welcome-landing")).toBeVisible();
+    await expect(veil).toHaveCount(0, { timeout: 5_000 });
+  });
+
+  test("a failed sign-out keeps the person signed in", async ({ page }) => {
+    const sheet = await openAccountSheet(page);
+    await page.route("**/auth/v1/logout**", (route) =>
+      route.fulfill({
+        status: 500,
+        contentType: "application/json",
+        body: JSON.stringify({
+          code: 500,
+          error_code: "unexpected_failure",
+          msg: "Sign-out failed",
+        }),
+      })
+    );
+    await sheet.getByRole("button", { name: "Sign out", exact: true }).click();
+
+    // auth-js drops the local session on this error. The app restores it, so
+    // the settings screen must survive instead of becoming the sign-in screen.
+    await expect(page.locator(".signout-breath")).toHaveCount(0, { timeout: 10_000 });
+    await expect(page).toHaveURL("/settings");
+    await expect(
+      page.getByRole("heading", { name: "Account settings", exact: true })
+    ).toBeVisible({ timeout: 10_000 });
   });
 
   test("reduced motion skips the veil", async ({ page }) => {
