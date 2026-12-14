@@ -118,15 +118,15 @@ test.describe("check-in confirmation", () => {
     const mark = page.locator(".cue-success-mark");
     await expect(mark).toHaveCount(1);
     expect(await mark.evaluate((el) => getComputedStyle(el).animationIterationCount)).toBe("1");
-    // A later render must not start a second run.
-    const firstStart = await mark.evaluate(
-      (el) => el.getAnimations()[0]?.startTime ?? null
-    );
+    // The animation can stay pending for a frame after it mounts. Wait for its
+    // clock before comparing; a later render must not start a second run.
+    const markStart = () =>
+      mark.evaluate((el) => el.getAnimations()[0]?.startTime ?? null);
+    await expect.poll(markStart).not.toBeNull();
+    const firstStart = await markStart();
     await page.setViewportSize({ width: 900, height: 900 });
     await page.waitForTimeout(400);
-    expect(
-      await mark.evaluate((el) => el.getAnimations()[0]?.startTime ?? null)
-    ).toBe(firstStart);
+    expect(await markStart()).toBe(firstStart);
 
     // The draw finishes on the mark itself, not just in the reduced-motion case.
     await page.waitForTimeout(1200);

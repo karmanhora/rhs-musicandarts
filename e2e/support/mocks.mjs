@@ -665,6 +665,37 @@ export async function signIn(page) {
   );
 }
 
+/**
+ * The session body `POST /auth/v1/token?grant_type=password` answers with.
+ * auth-js stores this response as-is, so the access token need not be a JWT.
+ */
+export function passwordSession() {
+  const expiresAt = Math.floor(Date.now() / 1000) + 3600;
+  return {
+    access_token: "qa-fixture-access-token",
+    token_type: "bearer",
+    expires_in: 3600,
+    expires_at: expiresAt,
+    refresh_token: "qa-fixture-refresh-token",
+    user: {
+      id: USER_ID,
+      aud: "authenticated",
+      role: "authenticated",
+      email: profile.email,
+      email_confirmed_at: "2026-09-01T00:00:00.000Z",
+      phone: "",
+      confirmed_at: "2026-09-01T00:00:00.000Z",
+      last_sign_in_at: "2026-10-12T00:00:00.000Z",
+      app_metadata: { provider: "email", providers: ["email"] },
+      user_metadata: {},
+      identities: [],
+      created_at: "2026-09-01T00:00:00.000Z",
+      updated_at: "2026-10-12T00:00:00.000Z",
+      is_anonymous: false,
+    },
+  };
+}
+
 export async function installMocks(page, signedIn = false) {
   if (signedIn) await signIn(page);
   await routeSupabase(page);

@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { installMocks, profile, USER_ID } from "./support/mocks.mjs";
+import { installMocks, passwordSession, profile, USER_ID } from "./support/mocks.mjs";
 
 /**
  * Signing up must not produce an error the person reads as their own mistake.
@@ -17,34 +17,6 @@ import { installMocks, profile, USER_ID } from "./support/mocks.mjs";
  * Every request is answered by `e2e/support/mocks.mjs` plus the routes below;
  * nothing here reaches a real Supabase project.
  */
-
-/** The session body `POST /auth/v1/token?grant_type=password` answers with. */
-function sessionBody() {
-  const expiresAt = Math.floor(Date.now() / 1000) + 3600;
-  return {
-    access_token: "qa-fixture-access-token",
-    token_type: "bearer",
-    expires_in: 3600,
-    expires_at: expiresAt,
-    refresh_token: "qa-fixture-refresh-token",
-    user: {
-      id: USER_ID,
-      aud: "authenticated",
-      role: "authenticated",
-      email: profile.email,
-      email_confirmed_at: "2026-09-01T00:00:00.000Z",
-      phone: "",
-      confirmed_at: "2026-09-01T00:00:00.000Z",
-      last_sign_in_at: "2026-10-12T00:00:00.000Z",
-      app_metadata: { provider: "email", providers: ["email"] },
-      user_metadata: {},
-      identities: [],
-      created_at: "2026-09-01T00:00:00.000Z",
-      updated_at: "2026-10-12T00:00:00.000Z",
-      is_anonymous: false,
-    },
-  };
-}
 
 function json(route: Parameters<Parameters<Page["route"]>[1]>[0], body: unknown, status = 200) {
   return route.fulfill({
@@ -118,7 +90,7 @@ test.describe("signing up and confirming", () => {
     await page.route("**/auth/v1/verify*", (route) =>
       json(route, { code: 403, error_code: "otp_expired", msg: "Email link is invalid or has expired" }, 403)
     );
-    await page.route("**/auth/v1/token?grant_type=password", (route) => json(route, sessionBody()));
+    await page.route("**/auth/v1/token?grant_type=password", (route) => json(route, passwordSession()));
 
     await page.goto(SPENT_LINK);
     await expect(page).toHaveURL(/\/sign-in$/);

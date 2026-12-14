@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { installMocks, SUPABASE_HOST } from "./support/mocks.mjs";
+import { installMocks, passwordSession, profile, SUPABASE_HOST } from "./support/mocks.mjs";
 import {
   ANIMATION_PROBE,
   CONTAINMENT_PROBE,
@@ -522,6 +522,38 @@ test.describe("sign-out handoff", () => {
     return sheet;
   }
 
+  /**
+   * The signed-in fixture seeds its auth session in every new document. A real
+   * browser does not, so a reload after the timeout must drop that seed.
+   */
+  async function dropSeededSessionOnReload(page: Page) {
+    await page.addInitScript(() => {
+      if (sessionStorage.getItem("qa-signout-reload")) {
+        localStorage.removeItem("rhs-music-arts-auth");
+      }
+    });
+    await page.evaluate(() => sessionStorage.setItem("qa-signout-reload", "1"));
+  }
+
+  /** Fail the sign-out request, then hang the restore it tries afterwards. */
+  async function failSignOutAndHangRestore(page: Page) {
+    await dropSeededSessionOnReload(page);
+    await page.route("**/auth/v1/logout**", (route) =>
+      route.fulfill({
+        status: 500,
+        contentType: "application/json",
+        body: JSON.stringify({
+          code: 500,
+          error_code: "unexpected_failure",
+          msg: "Sign-out failed",
+        }),
+      })
+    );
+    await page.route("**/auth/v1/user**", () => {
+      // Deliberately never answer. The restore timeout must end the cover.
+    });
+  }
+
   test("lands on the intro page and clears the veil", async ({ page }) => {
     const sheet = await openAccountSheet(page);
     await sheet.getByRole("button", { name: "Sign out", exact: true }).click();
@@ -619,28 +651,7 @@ test.describe("sign-out handoff", () => {
 
   test("a hung session restore times out with the failure message", async ({ page }) => {
     const sheet = await openAccountSheet(page);
-    // The signed-in fixture seeds its auth session again on every document.
-    // A real browser does not, so remove that seed after the timeout reload.
-    await page.addInitScript(() => {
-      if (sessionStorage.getItem("qa-signout-reload")) {
-        localStorage.removeItem("rhs-music-arts-auth");
-      }
-    });
-    await page.evaluate(() => sessionStorage.setItem("qa-signout-reload", "1"));
-    await page.route("**/auth/v1/logout**", (route) =>
-      route.fulfill({
-        status: 500,
-        contentType: "application/json",
-        body: JSON.stringify({
-          code: 500,
-          error_code: "unexpected_failure",
-          msg: "Sign-out failed",
-        }),
-      })
-    );
-    await page.route("**/auth/v1/user**", () => {
-      // Deliberately never answer. The restore deadline must end the cover.
-    });
+    await failSignOutAndHangRestore(page);
 
     await sheet.getByRole("button", { name: "Sign out", exact: true }).click();
 
@@ -656,6 +667,43 @@ test.describe("sign-out handoff", () => {
     await expect(page.locator(".auth-web-main")).toBeVisible({ timeout: 10_000 });
     await expect(page).toHaveURL("/settings");
     await expect(veil).toHaveCount(0, { timeout: 5_000 });
+  });
+
+  test("the sign-in form submits after a hung restore times out", async ({ page }) => {
+    const sheet = await openAccountSheet(page);
+    await failSignOutAndHangRestore(page);
+    let passwordSignIns = 0;
+    await page.route("**/auth/v1/token?grant_type=password", (route) => {
+      passwordSignIns += 1;
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        headers: { "access-control-allow-origin": "*" },
+        body: JSON.stringify(passwordSession()),
+      });
+    });
+
+    await sheet.getByRole("button", { name: "Sign out", exact: true }).click();
+
+    // The timeout reloads the page, so the sign-in form is the proof it ended.
+    await expect(
+      page.getByText(
+        "We couldn't sign you out. Your session could not be restored. Sign in again.",
+        { exact: true }
+      )
+    ).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator(".auth-web-main")).toBeVisible({ timeout: 10_000 });
+
+    await page.getByRole("textbox", { name: "Email", exact: true }).fill(profile.email);
+    await page.getByLabel("Password", { exact: true }).fill("correct-horse-battery");
+    await page.getByRole("button", { name: "Sign in", exact: true }).click();
+
+    // A sign-in cannot leave the page while the old page's Supabase auth lock
+    // is still held. This request arriving proves the reload released it.
+    await expect.poll(() => passwordSignIns, { timeout: 10_000 }).toBe(1);
+    await expect(
+      page.getByRole("heading", { name: "Account settings", exact: true })
+    ).toBeVisible({ timeout: 20_000 });
   });
 
   test("a failed session restore says so and returns to sign-in", async ({ page }) => {
