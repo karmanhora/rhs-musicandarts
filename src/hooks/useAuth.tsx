@@ -6,6 +6,7 @@ import type { AuthAudience } from "../lib/constants";
 import { getSignupAccountType, setSignupAccountType } from "../lib/rpc";
 import { clearAppearanceCache } from "../lib/personalization";
 import { SignOutOutro } from "../components/SignOutOutro";
+import { useToast } from "../components/ui";
 import { supabase } from "../lib/supabase";
 import posthog, {
   clearOtherPostHogIdentity,
@@ -40,6 +41,11 @@ export type AuthStatus = "loading" | "signed-out" | "signed-in";
 
 export interface AuthState {
   status: AuthStatus;
+  /**
+   * A web sign-out is still running or is restoring after a failure. The
+   * sign-in screen must not mount while this is true.
+   */
+  signOutInProgress: boolean;
   session: Session | null;
   user: User | null;
   /** `auth.uid()` — the value `profiles.auth_user_id` holds. */
@@ -223,11 +229,19 @@ const initialAuthLinkError = takeExpiredLinkNotice();
 /** The `auth.uid()` PostHog currently knows, so identify runs once per sign-in, not per token refresh. */
 let identifiedUserId: string | null = null;
 
-type SignOutPhase = "covering" | "revealing";
+type SignOutPhase = "covering" | "revealing" | "restoring";
 
 /** The web sign-out veil: let it cover, then let the intro page arrive under it. */
 const SIGN_OUT_HOLD_MS = 560;
 const SIGN_OUT_REVEAL_MS = 800;
+/** A restore that never answers must not leave the cover up forever. */
+const SIGN_OUT_RESTORE_TIMEOUT_MS = 8000;
+const SIGN_OUT_FAILED_TOAST = "We couldn't sign you out. You are still signed in.";
+const RESTORE_FAILED_TOAST =
+  "We couldn't sign you out. Your session could not be restored. Sign in again.";
+const SIGN_OUT_ERROR_KEY = "rhs-signout-error";
+
+type RestoreOutcome = "ok" | "failed" | "timeout";
 
 function motionIsReduced(): boolean {
   if (typeof window === "undefined") return false;
@@ -271,6 +285,7 @@ function syncPostHogIdentity(next: Session | null): void {
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
+  const { toast } = useToast();
   const [session, setSession] = useState<Session | null>(null);
   const [status, setStatus] = useState<AuthStatus>("loading");
   const [recovering, setRecovering] = useState(false);
@@ -284,9 +299,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return value === "student" || value === "teacher" ? value : null;
   });
   const [signOutRequested, setSignOutRequested] = useState(false);
+  const [signOutInProgress, setSignOutInProgress] = useState(false);
   const [signOutPhase, setSignOutPhase] = useState<SignOutPhase | null>(null);
   const [signOutOutroDone, setSignOutOutroDone] = useState(false);
   const signOutStartedAt = useRef(0);
+
+  // A restore timeout reloads the page to abort the hung auth request. Pick up
+  // the message that was left for the sign-in screen after that reload.
+  useEffect(() => {
+    const message = window.sessionStorage.getItem(SIGN_OUT_ERROR_KEY);
+    if (!message) return;
+    window.sessionStorage.removeItem(SIGN_OUT_ERROR_KEY);
+    toast.error(message);
+  }, [toast]);
 
   useEffect(() => {
     let active = true;
@@ -328,7 +353,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!signOutRequested || status !== "signed-out") return;
     setSignOutRequested(false);
-    if (!isNativeApp()) navigate("/", { replace: true, viewTransition: false });
+    if (!isNativeApp()) {
+      navigate("/", { replace: true, viewTransition: false });
+      // The intro page is mounted now. Until this point the signed-out tree
+      // must stay on the neutral sign-out splash, never the sign-in screen.
+      setSignOutInProgress(false);
+    }
   }, [signOutRequested, status, navigate]);
 
   // The veil stays until the session is gone and the outro is over (ended,
@@ -565,36 +595,72 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signOut = useCallback(async () => {
     const savedSession = session;
     const web = !isNativeApp();
-    if (web && !motionIsReduced()) {
-      signOutStartedAt.current = performance.now();
-      setSignOutOutroDone(false);
-      setSignOutPhase("covering");
+    const animated = web && !motionIsReduced();
+    if (web) {
+      // Keep the signed-out tree on a neutral splash until a real sign-out
+      // finishes or a failed one restores the session. This is what stops the
+      // sign-in screen from mounting for even one frame.
+      setSignOutInProgress(true);
+      if (animated) {
+        signOutStartedAt.current = performance.now();
+        setSignOutOutroDone(false);
+        setSignOutPhase("covering");
+      }
     }
 
     // supabase-js removes the local session even when the server refuses a
     // global sign-out (500, 502, a dropped connection). Keep the tokens from
     // before the attempt so a failed request does not become a sign-out.
-    const restoreSavedSession = async (): Promise<boolean> => {
-      if (!savedSession) return false;
+    const restoreSavedSession = async (): Promise<RestoreOutcome> => {
+      if (!savedSession) return "failed";
+      let timer: number | undefined;
       try {
-        const { error } = await supabase.auth.setSession({
-          access_token: savedSession.access_token,
-          refresh_token: savedSession.refresh_token,
-        });
-        return !error;
+        // The auth request cannot be cancelled directly. The timeout reloads
+        // the page, which aborts the request and releases the auth client so
+        // the sign-in form is usable again.
+        const result = await Promise.race([
+          supabase.auth.setSession({
+            access_token: savedSession.access_token,
+            refresh_token: savedSession.refresh_token,
+          }),
+          new Promise<"timeout">((resolve) => {
+            timer = window.setTimeout(
+              () => resolve("timeout"),
+              SIGN_OUT_RESTORE_TIMEOUT_MS
+            );
+          }),
+        ]);
+        if (result === "timeout") return "timeout";
+        return result.error ? "failed" : "ok";
       } catch {
-        return false;
+        return "failed";
+      } finally {
+        if (timer !== undefined) window.clearTimeout(timer);
       }
     };
 
-    // One recovery path for a returned error and an unexpected throw: drop
-    // the veil and video, then put the person's own session back. Only clear
-    // the appearance cache if even that is impossible.
+    // One recovery path for a returned error and an unexpected throw. The
+    // opaque cover stays until the session is back, so the sign-in screen is
+    // never visible while the restore is in flight.
     const recover = async () => {
       setSignOutRequested(false);
       setSignOutOutroDone(false);
-      setSignOutPhase(null);
-      if (!(await restoreSavedSession())) clearAppearanceCache();
+      if (animated) setSignOutPhase("restoring");
+
+      const outcome = await restoreSavedSession();
+      if (outcome !== "ok") clearAppearanceCache();
+
+      if (outcome === "timeout") {
+        // Reloading aborts the hung request and releases the auth client's
+        // lock; the message survives so the sign-in screen can explain it.
+        window.sessionStorage.setItem(SIGN_OUT_ERROR_KEY, RESTORE_FAILED_TOAST);
+        window.location.reload();
+        return;
+      }
+
+      setSignOutInProgress(false);
+      if (animated) setSignOutPhase("revealing");
+      toast.error(outcome === "ok" ? SIGN_OUT_FAILED_TOAST : RESTORE_FAILED_TOAST);
     };
 
     try {
@@ -616,7 +682,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch {
       await recover();
     }
-  }, [session]);
+  }, [session, toast]);
 
   const handleSignOutOutroFinished = useCallback(() => {
     setSignOutOutroDone(true);
@@ -717,6 +783,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const value = useMemo<AuthState>(
     () => ({
       status,
+      signOutInProgress,
       session,
       user: session?.user ?? null,
       userId: session?.user?.id ?? null,
@@ -744,6 +811,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }),
     [
       status,
+      signOutInProgress,
       session,
       accountType,
       accountTypeLoading,
@@ -772,9 +840,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           className="signout-breath"
           data-phase={signOutPhase}
           role="status"
-          aria-label="Signing out"
+          aria-label={signOutPhase === "restoring" ? "Restoring your session" : "Signing out"}
         >
-          <SignOutOutro phase={signOutPhase} onFinished={handleSignOutOutroFinished} />
+          {signOutPhase === "restoring" ? (
+            <div className="signout-recovery">
+              <p>We couldn't sign you out. Restoring your session…</p>
+            </div>
+          ) : (
+            <SignOutOutro phase={signOutPhase} onFinished={handleSignOutOutroFinished} />
+          )}
         </div>
       ) : null}
     </AuthContext.Provider>

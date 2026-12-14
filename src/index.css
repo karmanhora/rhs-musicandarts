@@ -1239,6 +1239,26 @@ html.native-app nav * {
   opacity: 1;
 }
 
+.signout-recovery {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  padding: 2rem;
+  pointer-events: none;
+}
+
+.signout-recovery p {
+  max-width: 30rem;
+  margin: 0;
+  color: var(--cue-gold);
+  font-size: clamp(1.125rem, 3vw, 1.5rem);
+  font-weight: 600;
+  line-height: 1.45;
+  text-align: center;
+}
+
 .signout-see-you {
   position: absolute;
   left: 50%;

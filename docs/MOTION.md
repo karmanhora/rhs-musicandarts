@@ -40,11 +40,13 @@ independent timings.
   and the clip has ended, failed, been skipped, or failed to start within
   2.5 s. Then the overlay fades out over `SIGN_OUT_REVEAL_MS` (800 ms) while
   the intro page is already mounted underneath at `/`. A failed sign-out
-  removes the overlay at once, restores the session auth-js dropped locally,
-  and keeps the person on their screen; if that restore is impossible, the
-  ordinary signed-out screen follows. Reduced motion skips the veil and opens
-  the intro at once; the native app keeps its own sign-in screen and does not
-  use this veil.
+  stops the clip and keeps an opaque message cover while the saved session
+  restores, so the sign-in screen is never mounted during the restore;   the cover then fades to the person's screen with a clear toast. If the restore is
+  impossible, or does not answer within 8 s, the sign-in screen follows with a
+  clear toast; a timeout reloads the page to release the hung auth request.
+  Reduced motion
+  skips the veil and opens the intro at once; the native app keeps its own
+  sign-in screen and does not use this veil.
 - **Navigation:** The active bottom-tab underline uses one shared element name,
   so it moves between tabs during supported View Transitions. It remains a
   static active-state underline when the API is unavailable.

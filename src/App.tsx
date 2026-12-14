@@ -114,6 +114,13 @@ function SessionRoutes() {
     );
   }
 
+  if (auth.status === "signed-out" && auth.signOutInProgress) {
+    // A failed sign-out can temporarily leave Supabase with no local session
+    // while it restores. Keep the sign-in screen off the page until that is
+    // decided; the opaque veil is above this splash.
+    return <Splash label="Signing out…" />;
+  }
+
   if (auth.status === "signed-out") {
     // A confirmation link that was already spent lands on the Site URL with
     // `#error=access_denied&error_code=otp_expired`. The account is usually

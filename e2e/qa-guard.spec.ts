@@ -550,8 +550,29 @@ test.describe("sign-out handoff", () => {
     await expect(veil).toHaveCount(0, { timeout: 5_000 });
   });
 
-  test("a failed sign-out keeps the person signed in", async ({ page }) => {
+  async function watchForAuthScreen(page: Page) {
+    await page.evaluate(() => {
+      const probe = window as unknown as { __sawAuthScreen?: boolean };
+      probe.__sawAuthScreen = Boolean(document.querySelector(".auth-web-main"));
+      const check = () => {
+        if (document.querySelector(".auth-web-main")) probe.__sawAuthScreen = true;
+      };
+      new MutationObserver(check).observe(document.documentElement, {
+        childList: true,
+        subtree: true,
+      });
+    });
+  }
+
+  async function sawAuthScreen(page: Page): Promise<boolean> {
+    return page.evaluate(
+      () => Boolean((window as unknown as { __sawAuthScreen?: boolean }).__sawAuthScreen)
+    );
+  }
+
+  test("a failed sign-out never shows the sign-in screen", async ({ page }) => {
     const sheet = await openAccountSheet(page);
+    await watchForAuthScreen(page);
     await page.route("**/auth/v1/logout**", (route) =>
       route.fulfill({
         status: 500,
@@ -563,15 +584,129 @@ test.describe("sign-out handoff", () => {
         }),
       })
     );
+
+    let releaseUser: () => void = () => {};
+    const userHeld = new Promise<void>((resolve) => {
+      releaseUser = resolve;
+    });
+    await page.route("**/auth/v1/user**", async (route) => {
+      await userHeld;
+      await route.fallback();
+    });
+
     await sheet.getByRole("button", { name: "Sign out", exact: true }).click();
 
-    // auth-js drops the local session on this error. The app restores it, so
-    // the settings screen must survive instead of becoming the sign-in screen.
-    await expect(page.locator(".signout-breath")).toHaveCount(0, { timeout: 10_000 });
+    // Hold the restore open long enough that a sign-in screen would be
+    // visible if the app let one mount. The mutation observer records any
+    // mount, even one hidden under the veil.
+    const veil = page.locator(".signout-breath");
+    await expect(veil).toHaveAttribute("data-phase", "restoring", { timeout: 10_000 });
+    await expect(veil.getByText("We couldn't sign you out. Restoring your session…")).toBeVisible();
+    await expect(veil.locator("video")).toHaveCount(0);
+    expect(await sawAuthScreen(page)).toBe(false);
+
+    releaseUser();
+    await expect(
+      page.getByText("We couldn't sign you out. You are still signed in.", { exact: true })
+    ).toBeVisible({ timeout: 10_000 });
     await expect(page).toHaveURL("/settings");
     await expect(
       page.getByRole("heading", { name: "Account settings", exact: true })
     ).toBeVisible({ timeout: 10_000 });
+    await expect(veil).toHaveCount(0, { timeout: 5_000 });
+    expect(await sawAuthScreen(page)).toBe(false);
+  });
+
+  test("a hung session restore times out with the failure message", async ({ page }) => {
+    const sheet = await openAccountSheet(page);
+    // The signed-in fixture seeds its auth session again on every document.
+    // A real browser does not, so remove that seed after the timeout reload.
+    await page.addInitScript(() => {
+      if (sessionStorage.getItem("qa-signout-reload")) {
+        localStorage.removeItem("rhs-music-arts-auth");
+      }
+    });
+    await page.evaluate(() => sessionStorage.setItem("qa-signout-reload", "1"));
+    await page.route("**/auth/v1/logout**", (route) =>
+      route.fulfill({
+        status: 500,
+        contentType: "application/json",
+        body: JSON.stringify({
+          code: 500,
+          error_code: "unexpected_failure",
+          msg: "Sign-out failed",
+        }),
+      })
+    );
+    await page.route("**/auth/v1/user**", () => {
+      // Deliberately never answer. The restore deadline must end the cover.
+    });
+
+    await sheet.getByRole("button", { name: "Sign out", exact: true }).click();
+
+    const veil = page.locator(".signout-breath");
+    await expect(veil).toHaveAttribute("data-phase", "restoring", { timeout: 10_000 });
+    await expect(veil.getByText("We couldn't sign you out. Restoring your session…")).toBeVisible();
+    await expect(
+      page.getByText(
+        "We couldn't sign you out. Your session could not be restored. Sign in again.",
+        { exact: true }
+      )
+    ).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator(".auth-web-main")).toBeVisible({ timeout: 10_000 });
+    await expect(page).toHaveURL("/settings");
+    await expect(veil).toHaveCount(0, { timeout: 5_000 });
+  });
+
+  test("a failed session restore says so and returns to sign-in", async ({ page }) => {
+    const sheet = await openAccountSheet(page);
+    await watchForAuthScreen(page);
+    await page.route("**/auth/v1/logout**", (route) =>
+      route.fulfill({
+        status: 500,
+        contentType: "application/json",
+        body: JSON.stringify({
+          code: 500,
+          error_code: "unexpected_failure",
+          msg: "Sign-out failed",
+        }),
+      })
+    );
+
+    let releaseUser: () => void = () => {};
+    const userHeld = new Promise<void>((resolve) => {
+      releaseUser = resolve;
+    });
+    await page.route("**/auth/v1/user**", async (route) => {
+      await userHeld;
+      await route.fulfill({
+        status: 500,
+        contentType: "application/json",
+        body: JSON.stringify({
+          code: 500,
+          error_code: "unexpected_failure",
+          msg: "Restore failed",
+        }),
+      });
+    });
+
+    await sheet.getByRole("button", { name: "Sign out", exact: true }).click();
+
+    const veil = page.locator(".signout-breath");
+    await expect(veil).toHaveAttribute("data-phase", "restoring", { timeout: 10_000 });
+    await expect(page.locator(".auth-web-main")).toHaveCount(0);
+    expect(await sawAuthScreen(page)).toBe(false);
+
+    releaseUser();
+    await expect(
+      page.getByText(
+        "We couldn't sign you out. Your session could not be restored. Sign in again.",
+        { exact: true }
+      )
+    ).toBeVisible({ timeout: 10_000 });
+    await expect(page.locator(".auth-web-main")).toBeVisible({ timeout: 10_000 });
+    await expect(page).toHaveURL("/settings");
+    await expect(veil).toHaveCount(0, { timeout: 5_000 });
   });
 
   test("reduced motion skips the veil", async ({ page }) => {
