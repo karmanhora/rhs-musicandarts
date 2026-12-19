@@ -315,13 +315,17 @@ export async function fetchStaffNotes(
  * projector silently ignore a running session.
  */
 export async function fetchSessionForEvent(eventId: string): Promise<CheckinSessionRow | null> {
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from("checkin_sessions")
     .select("*")
     .eq("event_id", eventId)
     .order("expires_at", { ascending: false })
     .limit(1)
     .maybeSingle<CheckinSessionRow>();
+  // A failed read is not "no session": throw so the live screen says the check
+  // failed instead of treating it as an empty room and starting a new code
+  // over another staff member's live one.
+  if (error) throw new Error(error.message);
   return (data as CheckinSessionRow | null) ?? null;
 }
 

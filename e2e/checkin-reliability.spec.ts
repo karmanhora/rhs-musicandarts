@@ -402,18 +402,40 @@ test.describe("live check-in projector", () => {
     await installMocks(page, true);
     await serveEvents(page);
     await page.route(`${SUPABASE_HOST}/rest/v1/attendance_records*`, (route) => json(route, []));
-    await page.route(`${SUPABASE_HOST}/rest/v1/checkin_sessions*`, (route) => json(route, []));
 
-    await page.route(`${SUPABASE_HOST}/rest/v1/rpc/start_checkin_session`, (route) =>
-      json(route, {
+    // Start with no session, then serve the one the Start RPC minted: the
+    // screen clears a code the server no longer has, so the fixture must hold
+    // the started code for it to stay on screen.
+    let started: { ok: boolean; token: string; entry_code: string; expires_at: string } | null = null;
+    await page.route(`${SUPABASE_HOST}/rest/v1/checkin_sessions*`, (route) =>
+      json(
+        route,
+        started
+          ? [
+              {
+                id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+                event_id: EVENT_ID,
+                created_by: PROFILE_ID,
+                token: started.token,
+                entry_code: started.entry_code,
+                expires_at: started.expires_at,
+              },
+            ]
+          : []
+      )
+    );
+
+    await page.route(`${SUPABASE_HOST}/rest/v1/rpc/start_checkin_session`, (route) => {
+      started = {
         ok: true,
         token: "qa-session-token",
         entry_code: "SHORTLIV",
         // Long enough to open the display even on a loaded machine, short
         // enough to expire while the test watches it.
         expires_at: new Date(Date.now() + 10_000).toISOString(),
-      })
-    );
+      };
+      return json(route, started);
+    });
 
     await page.goto("/checkin");
     await page.getByRole("button", { name: "Start check-in" }).click({ timeout: 240_000 });
@@ -435,6 +457,43 @@ test.describe("live check-in projector", () => {
     await expect(page.locator('[data-qr="expired"]')).toBeVisible();
     await expect(page.locator('[data-qr="live"]')).toHaveCount(0);
     await expect(page.getByText("Code expired — get a fresh one.")).toBeVisible();
+  });
+
+  test("a code the server no longer has is taken off the wall", async ({ page }) => {
+    await installMocks(page, true);
+    await serveEvents(page);
+    await page.route(`${SUPABASE_HOST}/rest/v1/attendance_records*`, (route) => json(route, []));
+
+    // The server holds a session, then stops holding one (it was replaced and
+    // the new screen could not be read, or the event's mode changed).
+    let live = true;
+    await page.route(`${SUPABASE_HOST}/rest/v1/checkin_sessions*`, (route) =>
+      json(
+        route,
+        live
+          ? [
+              {
+                id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+                event_id: EVENT_ID,
+                created_by: PROFILE_ID,
+                token: "qa-token-removed",
+                entry_code: "REMOVED2",
+                expires_at: new Date(Date.now() + 5 * 60 * 1000).toISOString(),
+              },
+            ]
+          : []
+      )
+    );
+
+    await page.goto("/checkin");
+    await expect(page.getByText("REMOVED2", { exact: true })).toBeVisible({ timeout: 240_000 });
+    await expect(page.locator('[data-qr="live"]')).toBeVisible();
+
+    // The next read answers null: the dead QR must go, not stay until expiry.
+    live = false;
+    await expect(page.getByText("Ready when you are")).toBeVisible({ timeout: 40_000 });
+    await expect(page.locator('[data-qr="live"]')).toHaveCount(0);
+    await expect(page.getByText("REMOVED2", { exact: true })).toHaveCount(0);
   });
 });
 

@@ -55,6 +55,8 @@ export function LiveCheckIn({ event, onExit }: { event: EventRow; onExit: () => 
   const [session, setSession] = useState<RpcResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** No Start button until one session read has succeeded. */
+  const [sessionChecked, setSessionChecked] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [attendance, setAttendance] = useState<AttendanceRow[]>([]);
   const [roster, setRoster] = useState<RosterMember[]>([]);
@@ -72,6 +74,13 @@ export function LiveCheckIn({ event, onExit }: { event: EventRow; onExit: () => 
    * start is recognised as older and ignored.
    */
   const sessionShown = useRef<{ token: string; expiresAt: number } | null>(null);
+  /**
+   * Session reads are numbered. `shown` is the number of the newest read (or
+   * start) that established or confirmed the code on screen. An empty read
+   * takes the code down only when it is newer than that: a request that began
+   * before start() must not clear the code start() just made.
+   */
+  const sessionRead = useRef({ next: 0, shown: 0 });
   useEffect(() => {
     sessionShown.current =
       session?.token && session.expires_at
@@ -115,22 +124,34 @@ export function LiveCheckIn({ event, onExit }: { event: EventRow; onExit: () => 
    * member who starts one on another device replaces the code on this wall. A
    * poll that finds a different live token switches this display to it instead
    * of leaving a dead code that answers "That code was not recognized". A read
-   * this caller may not see (a session another section leader started, hidden
-   * by its own row policy) answers null and changes nothing.
+   * that finds no session takes the code down — the server no longer has it.
+   * Only a read newer than the code on screen may do that; a failed read throws
+   * before it gets here and leaves the screen as it was.
    */
-  const adoptSession = useCallback((live: CheckinSessionRow | null) => {
-    if (!live?.token || !live.entry_code || !live.expires_at) return;
+  const adoptSession = useCallback((live: CheckinSessionRow | null, read: number) => {
+    if (!live?.token || !live.entry_code || !live.expires_at) {
+      if (sessionShown.current && read > sessionRead.current.shown) {
+        sessionShown.current = null;
+        sessionRead.current.shown = read;
+        setSession(null);
+      }
+      return;
+    }
     const expiresAt = Date.parse(live.expires_at);
     if (!Number.isFinite(expiresAt) || expiresAt <= Date.now()) return;
 
     const shown = sessionShown.current;
-    if (shown?.token === live.token) return;
+    if (shown?.token === live.token) {
+      sessionRead.current.shown = Math.max(sessionRead.current.shown, read);
+      return;
+    }
     // A new code is minted later and lives the same five minutes, so it always
     // expires after the code it replaced. An earlier expiry is an older row
     // read by a request that began before this screen started its own code.
     if (shown && expiresAt <= shown.expiresAt) return;
 
     sessionShown.current = { token: live.token, expiresAt };
+    sessionRead.current.shown = Math.max(sessionRead.current.shown, read);
     setSession({
       ok: true,
       token: live.token,
@@ -160,6 +181,7 @@ export function LiveCheckIn({ event, onExit }: { event: EventRow; onExit: () => 
       do {
         poll.current.queued = false;
         const mine = (poll.current.started += 1);
+        const read = (sessionRead.current.next += 1);
         try {
           const [att, people, live] = await Promise.all([
             fetchAttendance(programId, {
@@ -177,7 +199,8 @@ export function LiveCheckIn({ event, onExit }: { event: EventRow; onExit: () => 
           setAttendance(att.filter((a) => a.event_id === event.id));
           setRoster(people);
           setError(null);
-          adoptSession(live);
+          setSessionChecked(true);
+          adoptSession(live, read);
         } catch (e) {
           // Keep the last good figures on screen and say what failed. A failed
           // read never replaces them with zeroes.
@@ -196,9 +219,13 @@ export function LiveCheckIn({ event, onExit }: { event: EventRow; onExit: () => 
   useEffect(() => {
     let cancelled = false;
     void (async () => {
+      const read = (sessionRead.current.next += 1);
       try {
         const existing = await fetchSessionForEvent(event.id);
-        if (!cancelled) adoptSession(existing);
+        if (!cancelled) {
+          setSessionChecked(true);
+          adoptSession(existing, read);
+        }
       } catch (e) {
         if (!cancelled) {
           setError(e instanceof Error ? e.message : "Could not check for an active session.");
@@ -256,8 +283,11 @@ export function LiveCheckIn({ event, onExit }: { event: EventRow; onExit: () => 
         const expiresAt = Date.parse(result.expires_at);
         if (Number.isFinite(expiresAt)) {
           sessionShown.current = { token: result.token, expiresAt };
+          // Any read already in flight began before this code existed.
+          sessionRead.current.shown = sessionRead.current.next;
         }
       }
+      setSessionChecked(true);
       setSession(result);
       void refreshLive();
     } catch (e) {
@@ -414,18 +444,28 @@ export function LiveCheckIn({ event, onExit }: { event: EventRow; onExit: () => 
           </p>
         </Card>
       ) : !session || session.ok !== true || !checkinUrl ? (
-        <Card className="space-y-4 p-5">
-          <div>
-            <p className="type-title">Ready when you are</p>
-            <p className="type-meta mt-1">
-              A code runs for five minutes and students scan it or type the eight characters. Start
-              a new one whenever you need to.
+        error && !sessionChecked ? (
+          <Card className="space-y-2 p-5">
+            <p className="type-title">Could not check for a live code</p>
+            <p className="type-meta">
+              Try again above before you start one — another staff member&rsquo;s code may still
+              be live.
             </p>
-          </div>
-          <Button size="lg" loading={busy} onClick={() => void start()} icon={<Timer className="h-4 w-4" />}>
-            Start check-in
-          </Button>
-        </Card>
+          </Card>
+        ) : (
+          <Card className="space-y-4 p-5">
+            <div>
+              <p className="type-title">Ready when you are</p>
+              <p className="type-meta mt-1">
+                A code runs for five minutes and students scan it or type the eight characters.
+                Start a new one whenever you need to.
+              </p>
+            </div>
+            <Button size="lg" loading={busy} onClick={() => void start()} icon={<Timer className="h-4 w-4" />}>
+              Start check-in
+            </Button>
+          </Card>
+        )
       ) : (
         <div className="cue-stagger grid items-start gap-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
           {/* --- the code itself --- */}
