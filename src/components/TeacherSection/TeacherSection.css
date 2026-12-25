@@ -1,0 +1,417 @@
+/* --------------------------------------------------------------------------
+ * The director/teacher act on the web landing page.
+ *
+ * Sits on the same cream stage as the tutorial above it, separated by a
+ * hairline gold rule, and stays fixed in both app themes like the tutorial
+ * (the recorded landing-page exception). Colours are the site's own cream,
+ * deep green and gold. The product panel shows demo data only; the tour
+ * frame is a 16:9 placeholder until the clip is supplied.
+ * ------------------------------------------------------------------------ */
+
+.ts {
+  --ts-cream: #f7f5ee;
+  --ts-paper: #fbf9f2;
+  --ts-green: #17402b;
+  --ts-green-deep: #143324;
+  --ts-gold: #c7912c;
+  --ts-gold-ink: #7a5716;
+  --ts-body: #2b4636;
+  --ts-muted: #575f57;
+  --ts-line: #ddd9cc;
+
+  position: relative;
+  overflow-x: clip;
+  border-top: 1px solid rgb(199 145 44 / 55%);
+  background-color: var(--ts-cream);
+  color: var(--ts-green);
+}
+
+/* The same faint staff lines as the tutorial stage, far below the text. */
+.ts::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    rgb(23 64 43 / 3.5%) 0 1px,
+    transparent 1px 7px,
+    rgb(23 64 43 / 3.5%) 7px 8px,
+    transparent 8px 14px,
+    rgb(23 64 43 / 3.5%) 14px 15px,
+    transparent 15px 21px,
+    rgb(23 64 43 / 3.5%) 21px 22px,
+    transparent 22px 28px,
+    rgb(23 64 43 / 3.5%) 28px 29px,
+    transparent 29px 72px
+  );
+  pointer-events: none;
+}
+
+.ts-inner {
+  position: relative;
+  width: 100%;
+  max-width: 69rem;
+  margin: 0 auto;
+  padding: clamp(3.25rem, 7vw, 5.5rem) clamp(1rem, 4vw, 2.5rem) clamp(3.5rem, 7vw, 5.5rem);
+}
+
+/* ---------- header ---------- */
+
+.ts-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.ts-eyebrow {
+  margin: 0;
+  color: var(--ts-gold-ink);
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+
+.ts-title {
+  margin: 0.85rem 0 0;
+  color: var(--ts-green);
+  font-family: var(--font-editorial);
+  font-size: clamp(2.4rem, 5.6vw, 4rem);
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.02;
+  text-wrap: balance;
+}
+
+.ts-sub {
+  max-width: 32rem;
+  margin: 1rem 0 0;
+  color: var(--ts-body);
+  font-family: var(--font-sans);
+  font-size: clamp(1rem, 1.5vw, 1.125rem);
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+
+.ts-ornament {
+  display: block;
+  width: 8.75rem;
+  height: auto;
+  margin-top: 1.15rem;
+  color: var(--ts-gold);
+}
+
+/* ---------- product panel ---------- */
+
+.ts-panel {
+  width: 100%;
+  max-width: 54rem;
+  margin: clamp(2rem, 4.5vw, 3rem) auto 0;
+  padding: clamp(1rem, 2.6vw, 1.75rem);
+  border: 1px solid var(--ts-line);
+  border-radius: 24px;
+  background-color: var(--ts-paper);
+  box-shadow:
+    0 1px 0 rgb(255 255 255 / 80%) inset,
+    0 24px 48px -32px rgb(23 64 43 / 38%);
+  font-family: var(--font-sans);
+}
+
+.ts-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.ts-ensemble {
+  margin: 0;
+  color: var(--ts-green);
+  font-family: var(--font-editorial);
+  font-size: clamp(1.25rem, 2.4vw, 1.6rem);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
+}
+
+.ts-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: clamp(0.9rem, 2vw, 1.25rem) 0 clamp(1rem, 2.4vw, 1.5rem);
+  padding: clamp(0.85rem, 2vw, 1.15rem) 0;
+  border-top: 1px solid rgb(23 64 43 / 10%);
+  border-bottom: 1px solid rgb(23 64 43 / 10%);
+}
+
+.ts-stat {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
+  padding: 0 0.35rem;
+  border-left: 1px solid rgb(23 64 43 / 10%);
+  text-align: center;
+}
+
+.ts-stat:first-child {
+  border-left: 0;
+}
+
+.ts-stat-label {
+  color: var(--ts-muted);
+  font-size: clamp(0.6875rem, 1.8vw, 0.8125rem);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 1.2;
+}
+
+.ts-stat-value {
+  margin: 0;
+  color: var(--ts-green);
+  font-family: var(--font-editorial);
+  font-size: clamp(1.5rem, 5vw, 2.25rem);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+}
+
+/* ---------- tour frame: 16:9 placeholder or video ---------- */
+
+.ts-tour {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border: 1px solid rgb(23 64 43 / 14%);
+  border-radius: 16px;
+  background-color: var(--ts-green-deep);
+}
+
+.ts-tour--placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  text-align: center;
+}
+
+/* Staff lines stay inside the frame, faint on the deep green. */
+.ts-tour--placeholder::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    rgb(247 245 238 / 7%) 0 1px,
+    transparent 1px 7px,
+    rgb(247 245 238 / 7%) 7px 8px,
+    transparent 8px 14px,
+    rgb(247 245 238 / 7%) 14px 15px,
+    transparent 15px 21px,
+    rgb(247 245 238 / 7%) 21px 22px,
+    transparent 22px 28px,
+    rgb(247 245 238 / 7%) 28px 29px,
+    transparent 29px 72px
+  );
+  pointer-events: none;
+}
+
+.ts-tour-kicker {
+  position: relative;
+  color: #e5b64f;
+  font-family: var(--font-editorial);
+  font-size: clamp(1.35rem, 3.4vw, 2rem);
+  font-style: italic;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  line-height: 1.1;
+}
+
+.ts-tour-soon {
+  position: relative;
+  color: rgb(247 245 238 / 76%);
+  font-family: var(--font-sans);
+  font-size: clamp(0.75rem, 1.6vw, 0.875rem);
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.ts-video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background-color: var(--ts-green-deep);
+}
+
+/* ---------- concert program list ---------- */
+
+.ts-program {
+  max-width: 54rem;
+  margin: clamp(2rem, 4.5vw, 3rem) auto 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ts-prog-row {
+  display: grid;
+  grid-template-columns: 2.4rem auto minmax(1rem, 1fr) auto;
+  align-items: baseline;
+  column-gap: 0.6rem;
+  padding: 0.9rem 0;
+  border-top: 1px solid rgb(23 64 43 / 10%);
+}
+
+.ts-prog-row:first-child {
+  border-top: 0;
+}
+
+.ts-prog-num {
+  color: var(--ts-gold-ink);
+  font-family: var(--font-editorial);
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 1.3;
+}
+
+.ts-prog-title {
+  color: var(--ts-green);
+  font-family: var(--font-editorial);
+  font-size: clamp(1.125rem, 2vw, 1.3rem);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.ts-prog-leader {
+  align-self: end;
+  min-width: 0.75rem;
+  height: 0;
+  margin-bottom: 0.3em;
+  border-bottom: 2px dotted rgb(23 64 43 / 34%);
+}
+
+.ts-prog-detail {
+  color: var(--ts-body);
+  font-family: var(--font-sans);
+  font-size: clamp(0.875rem, 1.5vw, 0.9375rem);
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+/* Narrow phones: the detail drops under the title, the leader shortens to
+ * the right edge of the row. */
+@media (max-width: 599px) {
+  .ts-prog-row {
+    grid-template-columns: 2rem auto minmax(0.75rem, 1fr);
+    row-gap: 0.2rem;
+    column-gap: 0.45rem;
+  }
+
+  .ts-prog-num {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+  }
+
+  .ts-prog-title {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .ts-prog-leader {
+    grid-column: 3;
+    grid-row: 1;
+  }
+
+  .ts-prog-detail {
+    grid-column: 2 / 4;
+    grid-row: 2;
+    white-space: normal;
+  }
+}
+
+/* ---------- CTA ---------- */
+
+.ts-action {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: clamp(2rem, 4.5vw, 3rem);
+  text-align: center;
+}
+
+/* Face, weave, gold piping, hover and focus come from the shared landing
+ * control rules in index.css (`.welcome-landing .ts-cta`). */
+.welcome-landing .ts .ts-cta {
+  min-height: 48px;
+  width: min(100%, 22rem);
+  padding: 0.9rem 1.5rem;
+  font-size: 1.0625rem;
+  line-height: 1.1;
+  text-decoration: none;
+  transition:
+    background-color var(--motion-base) var(--ease-standard),
+    box-shadow var(--motion-base) var(--ease-standard);
+}
+
+.ts-proof {
+  margin: 0.85rem 0 0;
+  color: var(--ts-muted);
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+
+@media (min-width: 600px) {
+  .welcome-landing .ts .ts-cta {
+    width: auto;
+  }
+}
+
+/* ---------- subtle entrance motion ---------- */
+
+/* Content is visible by default; the class only adds one short rise/fade
+ * when the section scrolls into view, with a small stagger down the page. */
+.ts.is-in .ts-head,
+.ts.is-in .ts-panel,
+.ts.is-in .ts-prog-row,
+.ts.is-in .ts-action {
+  animation: ts-rise 560ms var(--spring-settle) calc(var(--ts-i, 0) * 65ms) both;
+}
+
+.ts.is-in .ts-head {
+  --ts-i: 0;
+}
+
+@keyframes ts-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ---------- reduced motion ---------- */
+
+.ts.is-reduced .ts-head,
+.ts.is-reduced .ts-panel,
+.ts.is-reduced .ts-prog-row,
+.ts.is-reduced .ts-action {
+  opacity: 1;
+  transform: none;
+  animation: none;
+}

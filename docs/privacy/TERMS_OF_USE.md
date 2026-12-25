@@ -1,7 +1,4 @@
-# Terms of Use (DRAFT)
-
-> **DRAFT for school/district and legal review. Not legal advice, not yet in
-> effect.** If the school adopts its own terms, those govern.
+# Terms of Use
 
 1. **What this is.** The RHS Music & Arts Attendance Tracker ("the App") is a
    free tool for approved RHS music and arts programs. It is provided as-is,

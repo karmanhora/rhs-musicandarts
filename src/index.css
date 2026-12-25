@@ -2181,9 +2181,10 @@ html.native-app nav * {
   background-color: rgb(var(--cue-house-dark));
 }
 
-/* On a phone the fine print must be visible on the first screen, above
- * Safari's bottom bar. The card gives up exactly the notice's height; tablet
- * and desktop keep the full-screen card with the notice below it. */
+/* On a phone the title card still fills the first screen. It used to give up
+ * the fine print's height so the notice fit on the first screen; the legal
+ * notice now closes the page below the laptop tutorial, so the card keeps the
+ * full viewport. */
 @media (max-width: 640px) {
   .welcome-landing {
     display: flex;
@@ -2193,8 +2194,9 @@ html.native-app nav * {
   }
 
   .welcome-landing .iv {
-    height: auto;
-    flex: 1 1 auto;
+    height: 100vh;
+    height: 100svh;
+    flex: 0 0 auto;
   }
 }
 
@@ -2318,7 +2320,9 @@ html.native-app nav * {
 }
 .welcome-landing .iv-skip,
 .welcome-landing .iv-replay,
-.welcome-landing .iv-enter {
+.welcome-landing .iv-enter,
+.welcome-landing .tl-enter,
+.welcome-landing .ts-cta {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -2361,6 +2365,28 @@ html.native-app nav * {
     box-shadow var(--motion-base) var(--ease-standard);
 }
 
+/* The tutorial's Enter button repeats the intro face and its smooth control
+ * transitions (same fade timing, hover and press). TutorialLaptop.css adds
+ * the rise and owns when the button settles open. */
+.welcome-landing .tl-enter {
+  min-width: 10.5rem;
+  padding: 0.9rem 1rem;
+  border: 2px outset var(--cue-gold);
+  background-color: color-mix(in srgb, rgb(var(--cue-house-ink)) 19%, rgb(var(--cue-house-dark)));
+  background-image:
+    repeating-linear-gradient(90deg, rgb(255 255 255 / 6%) 0 1px, transparent 1px 2px),
+    repeating-linear-gradient(0deg, rgb(0 0 0 / 45%) 0 1px, transparent 1px 2px),
+    linear-gradient(180deg, rgb(255 255 255 / 8%), transparent 40%);
+  box-shadow: var(--amp-bevel);
+  font-size: 1.25rem;
+  line-height: 1;
+  text-decoration: none;
+  transition:
+    opacity 0.8s ease 0.4s,
+    background-color var(--motion-base) var(--ease-standard),
+    box-shadow var(--motion-base) var(--ease-standard);
+}
+
 .welcome-landing .iv-skip,
 .welcome-landing .iv-replay {
   padding: 0.5rem 0.9rem;
@@ -2374,7 +2400,11 @@ html.native-app nav * {
 }
 
 .welcome-landing .iv-enter:hover,
-.welcome-landing .iv-enter:focus-visible {
+.welcome-landing .iv-enter:focus-visible,
+.welcome-landing .tl-enter:hover,
+.welcome-landing .tl-enter:focus-visible,
+.welcome-landing .ts-cta:hover,
+.welcome-landing .ts-cta:focus-visible {
   background-color: var(--amp-face-lit);
   /* the same face bevel, plus a warm halo drawn from the gold token */
   box-shadow:
@@ -2396,7 +2426,9 @@ html.native-app nav * {
  * the card's near-black. The house ivory does the same job with a clear edge. */
 .welcome-landing .iv-skip:focus-visible,
 .welcome-landing .iv-replay:focus-visible,
-.welcome-landing .iv-enter:focus-visible {
+.welcome-landing .iv-enter:focus-visible,
+.welcome-landing .tl-enter:focus-visible,
+.welcome-landing .ts-cta:focus-visible {
   outline: 2px solid rgb(var(--cue-house-ink) / 92%);
   outline-offset: 3px;
 }
@@ -2408,7 +2440,9 @@ html.native-app nav * {
 
 /* The amp presses by darkening its face. It does not scale, so the gold piping
  * and the weave keep their exact geometry. */
-.welcome-landing .iv-enter:active {
+.welcome-landing .iv-enter:active,
+.welcome-landing .tl-enter:active,
+.welcome-landing .ts-cta:active {
   background-color: color-mix(in srgb, var(--amp-face) 84%, black);
 }
 

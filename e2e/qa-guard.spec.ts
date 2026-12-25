@@ -42,7 +42,15 @@ async function measureOverflow(page: Page): Promise<Overflow> {
  * therefore built around the clock at the moment the test runs.
  */
 async function serveTodaysEvent(page: Page): Promise<void> {
-  const today = new Date(Date.now() - 60 * 60 * 1000);
+  const now = Date.now();
+  // Started a while ago so check-in is open, but never before local midnight:
+  // just after 00:00 an "hour ago" start is dated yesterday, and the calendar
+  // groups by local day, so the event would not appear under today (which the
+  // calendar opens on).
+  const midnight = new Date(now);
+  midnight.setHours(0, 0, 0, 0);
+  const start = new Date(Math.max(now - 30 * 60 * 1000, midnight.getTime() + 1000));
+  const end = new Date(now + 3 * 60 * 60 * 1000);
   await page.route(/\/rest\/v1\/events(\?.*)?$/, (route) =>
     route.fulfill({
       status: 200,
@@ -55,8 +63,8 @@ async function serveTodaysEvent(page: Page): Promise<void> {
           name: "Marching rehearsal — homecoming set",
           type: "rehearsal",
           event_type: "rehearsal",
-          date: today.toISOString(),
-          end_date: new Date(today.getTime() + 3 * 60 * 60 * 1000).toISOString(),
+          date: start.toISOString(),
+          end_date: end.toISOString(),
           all_day: false,
           location: "RHS Band Room",
           description: "",
@@ -76,6 +84,62 @@ async function serveTodaysEvent(page: Page): Promise<void> {
       ]),
     })
   );
+}
+
+/**
+ * Answer `start_checkin_session` and keep the minted session in the
+ * `checkin_sessions` reads, the way the real table does. Without the saved
+ * row, the next live poll finds no session and correctly takes the new code
+ * down again.
+ */
+async function serveCheckinSession(page: Page, code: string): Promise<{ starts: () => number }> {
+  let starts = 0;
+  let live: Record<string, unknown> | null = null;
+  await page.route(`${SUPABASE_HOST}/rest/v1/checkin_sessions*`, (route) => {
+    if (route.request().method() !== "GET") {
+      return route.fulfill({
+        status: 201,
+        contentType: "application/json",
+        headers: { "access-control-allow-origin": "*" },
+        body: "null",
+      });
+    }
+    return route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      headers: {
+        "access-control-allow-origin": "*",
+        "content-range": live ? "0-0/1" : "0-0/0",
+      },
+      body: JSON.stringify(live ? [live] : []),
+    });
+  });
+  await page.route(`${SUPABASE_HOST}/rest/v1/rpc/start_checkin_session`, (route) => {
+    starts += 1;
+    const now = new Date();
+    const expiresAt = new Date(now.getTime() + 5 * 60 * 1000).toISOString();
+    live = {
+      id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      event_id: "88888888-8888-4888-8888-888888888888",
+      token: "qa-session-token",
+      entry_code: code,
+      created_by: profile.id,
+      created_at: now.toISOString(),
+      expires_at: expiresAt,
+    };
+    return route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      headers: { "access-control-allow-origin": "*" },
+      body: JSON.stringify({
+        ok: true,
+        token: "qa-session-token",
+        entry_code: code,
+        expires_at: expiresAt,
+      }),
+    });
+  });
+  return { starts: () => starts };
 }
 
 /* ------------------------------------------------------------------ tests -- */
@@ -200,12 +264,17 @@ test.describe("public pages", () => {
     }
   });
 
-  test("the copyright and legal links are fully inside the first phone screen", async ({ page }) => {
+  test("the copyright and legal links close the page below the laptop tutorial", async ({ page }) => {
     await installMocks(page);
-    // 390 × 664 is the iPhone 13 Safari viewport. The taller 844 test above
-    // passed even when the notice sat exactly below the fold.
+    // 390 × 664 is the iPhone 13 Safari viewport. The title card fills the first
+    // screen; the laptop tutorial sits below it and the legal notice closes the
+    // page, so the notice is checked once the visitor scrolls to the bottom.
     await page.setViewportSize({ width: 390, height: 664 });
     await page.goto("/");
+    await expect(page.locator(".iv")).toBeVisible();
+    await expect(page.locator(".tl")).toBeVisible();
+
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     await expect(page.locator(".welcome-notice")).toBeVisible();
 
     const result = await page.evaluate(() => {
@@ -224,11 +293,13 @@ test.describe("public pages", () => {
           left: rect.left,
         };
       });
+      const notice = document.querySelector(".welcome-notice")?.getBoundingClientRect();
+      const tutorial = document.querySelector(".tl")?.getBoundingClientRect();
       return {
         vw,
         vh,
-        scrollY: window.scrollY,
         boxes,
+        noticeBeforeTutorial: notice && tutorial ? notice.top < tutorial.bottom : null,
         outside: boxes.filter(
           (box) =>
             box.top < 0 ||
@@ -248,7 +319,7 @@ test.describe("public pages", () => {
         "Copyright & Licensing",
       ])
     );
-    expect(result.scrollY).toBe(0);
+    expect(result.noticeBeforeTutorial).toBe(false);
     expect(result.outside, JSON.stringify(result, null, 2)).toEqual([]);
   });
 
@@ -263,6 +334,307 @@ test.describe("public pages", () => {
     };
     expect(small, `undersized controls: ${JSON.stringify(small, null, 2)}`).toEqual([]);
     expect(crowded, `crowded controls: ${JSON.stringify(crowded, null, 2)}`).toEqual([]);
+  });
+
+  test("reduced motion keeps the phone settled and still, the video paused with controls, and the hint still", async ({
+    page,
+  }) => {
+    await installMocks(page);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/");
+
+    // The tutorial marks itself reduced, shows the phone at this width and
+    // drops its tall scroll section.
+    const section = page.locator(".tl");
+    await expect(section).toHaveClass(/is-reduced/);
+    await expect(page.locator(".tl-phone-body")).toBeVisible();
+    await expect(page.locator(".tl-laptop")).toHaveCount(0);
+    const sectionHeight = await section.evaluate((el) => el.getBoundingClientRect().height);
+    expect(sectionHeight).toBeLessThan(844 * 1.5);
+
+    // The phone is already settled (no tilt, no scale, full opacity) and does
+    // not move with scroll.
+    const phone = page.locator(".tl-phone-body");
+    expect(await phone.evaluate((el) => getComputedStyle(el).transform)).toBe("none");
+    expect(await phone.evaluate((el) => getComputedStyle(el).opacity)).toBe("1");
+
+    // The mobile video is paused at the start with native controls, and stays
+    // paused. The desktop video is not in the DOM.
+    const video = page.locator(".tl-video");
+    await expect(video).toHaveCount(1);
+    expect(await video.getAttribute("src")).toBe("/tutorial/student-check-in-mobile.mp4");
+    expect(await video.evaluate((v) => (v as HTMLVideoElement).paused)).toBe(true);
+    expect(await video.evaluate((v) => (v as HTMLVideoElement).controls)).toBe(true);
+    expect(await video.evaluate((v) => (v as HTMLVideoElement).currentTime)).toBe(0);
+
+    // The scroll hint is visible but its chevron never bounces.
+    const hint = page.locator(".scroll-hint");
+    await expect(hint).toHaveClass(/is-visible/);
+    const chevron = page.locator(".scroll-hint-chevron");
+    const chevronBefore = await chevron.evaluate((el) => getComputedStyle(el).transform);
+    const animation = await chevron.evaluate((el) => getComputedStyle(el).animationName);
+    expect(animation).toBe("none");
+    await page.waitForTimeout(900);
+    expect(await chevron.evaluate((el) => getComputedStyle(el).transform)).toBe(chevronBefore);
+
+    // Scrolling through the section changes neither the phone nor the video.
+    await page.evaluate(() => {
+      const el = document.querySelector(".tl");
+      if (el) window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY);
+    });
+    await page.waitForTimeout(600);
+    expect(await phone.evaluate((el) => getComputedStyle(el).transform)).toBe("none");
+    expect(await video.evaluate((v) => (v as HTMLVideoElement).paused)).toBe(true);
+  });
+
+  test("reduced motion keeps the laptop open and still at desktop width", async ({ page }) => {
+    await installMocks(page);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/");
+
+    const section = page.locator(".tl");
+    await expect(section).toHaveClass(/is-reduced/);
+    await expect(page.locator(".tl-lid")).toBeVisible();
+    await expect(page.locator(".tl-phone")).toHaveCount(0);
+
+    // The lid is already open (-8deg) and does not move with scroll.
+    const lid = page.locator(".tl-lid");
+    const lidBefore = await lid.evaluate((el) => getComputedStyle(el).transform);
+    const lidAngle = await page.evaluate((transform) => {
+      const m = new DOMMatrix(transform);
+      return (Math.acos(Math.min(1, Math.max(-1, m.m22))) * 180) / Math.PI;
+    }, lidBefore);
+    expect(lidAngle).toBeGreaterThan(7);
+    expect(lidAngle).toBeLessThan(9);
+
+    const video = page.locator(".tl-video");
+    await expect(video).toHaveCount(1);
+    const src = await video.getAttribute("src");
+    expect(src).toBe("/tutorial/student-check-in-desktop.mp4");
+    expect(src).not.toContain("mobile");
+    expect(await video.evaluate((v) => (v as HTMLVideoElement).paused)).toBe(true);
+    expect(await video.evaluate((v) => (v as HTMLVideoElement).controls)).toBe(true);
+
+    await page.evaluate(() => {
+      const el = document.querySelector(".tl");
+      if (el) window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY);
+    });
+    await page.waitForTimeout(600);
+    expect(await lid.evaluate((el) => getComputedStyle(el).transform)).toBe(lidBefore);
+    expect(await video.evaluate((v) => (v as HTMLVideoElement).paused)).toBe(true);
+  });
+
+  test("at desktop width only the laptop and desktop video load, play in view, pause away and resume", async ({
+    page,
+  }) => {
+    await installMocks(page);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const requested: string[] = [];
+    page.on("request", (req) => {
+      if (req.url().includes("/tutorial/")) requested.push(new URL(req.url()).pathname);
+    });
+    await page.goto("/");
+
+    await expect(page.locator(".tl-laptop")).toBeVisible();
+    await expect(page.locator(".tl-phone")).toHaveCount(0);
+    const video = page.locator(".tl-video");
+    await expect(video).toHaveCount(1);
+    expect(await video.getAttribute("src")).toBe("/tutorial/student-check-in-desktop.mp4");
+    expect(await video.getAttribute("preload")).toBe("none");
+
+    // Scroll into the section so the lid opens and the video starts.
+    const scrollToStage = () =>
+      page.evaluate(() => {
+        const el = document.querySelector(".tl");
+        if (el) window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY + innerHeight * 0.7);
+      });
+    const lid = page.locator(".tl-lid");
+    const lidBefore = await lid.evaluate((el) => getComputedStyle(el).transform);
+    await scrollToStage();
+    await expect.poll(() => lid.evaluate((el) => getComputedStyle(el).transform)).not.toBe(lidBefore);
+    await expect.poll(() => video.evaluate((v) => !(v as HTMLVideoElement).paused)).toBe(true);
+    expect(await video.evaluate((v) => (v as HTMLVideoElement).muted)).toBe(true);
+    expect(await video.evaluate((v) => (v as HTMLVideoElement).loop)).toBe(true);
+    expect(await video.evaluate((v) => (v as HTMLVideoElement).playsInline)).toBe(true);
+
+    // The desktop file loaded; the mobile file never did.
+    expect(requested.some((p) => p.endsWith("student-check-in-desktop.mp4"))).toBe(true);
+    expect(requested.some((p) => p.endsWith("student-check-in-mobile.mp4"))).toBe(false);
+
+    // Scrolling away pauses it; coming back resumes it.
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect.poll(() => video.evaluate((v) => (v as HTMLVideoElement).paused)).toBe(true);
+    await scrollToStage();
+    await expect.poll(() => video.evaluate((v) => !(v as HTMLVideoElement).paused)).toBe(true);
+  });
+
+  test("below 1024px only the phone and mobile video load, tilt in, play in view, pause away and resume", async ({
+    page,
+  }) => {
+    await installMocks(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    const requested: string[] = [];
+    page.on("request", (req) => {
+      if (req.url().includes("/tutorial/")) requested.push(new URL(req.url()).pathname);
+    });
+    await page.goto("/");
+
+    await expect(page.locator(".tl-phone-body")).toBeVisible();
+    await expect(page.locator(".tl-laptop")).toHaveCount(0);
+    const video = page.locator(".tl-video");
+    await expect(video).toHaveCount(1);
+    expect(await video.getAttribute("src")).toBe("/tutorial/student-check-in-mobile.mp4");
+    expect(await video.getAttribute("preload")).toBe("none");
+
+    const phone = page.locator(".tl-phone-body");
+    const phoneBefore = await phone.evaluate((el) => getComputedStyle(el).transform);
+    expect(phoneBefore).not.toBe("none");
+
+    const scrollToStage = () =>
+      page.evaluate(() => {
+        const el = document.querySelector(".tl");
+        if (el) window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY + innerHeight * 0.7);
+      });
+    await scrollToStage();
+    await expect.poll(() => phone.evaluate((el) => getComputedStyle(el).transform)).not.toBe(phoneBefore);
+    await expect.poll(() => phone.evaluate((el) => getComputedStyle(el).opacity)).toBe("1");
+    // The phone settles flat: no leftover tilt or rotation once open.
+    await expect
+      .poll(() =>
+        phone.evaluate((el) => {
+          const m = new DOMMatrix(getComputedStyle(el).transform);
+          return (
+            Math.abs(m.a - 1) +
+            Math.abs(m.b) +
+            Math.abs(m.c) +
+            Math.abs(m.d - 1) +
+            Math.abs(m.e) +
+            Math.abs(m.f) +
+            Math.abs(m.m41) +
+            Math.abs(m.m42) +
+            Math.abs(m.m43)
+          );
+        })
+      )
+      .toBeLessThan(0.01);
+    await expect.poll(() => video.evaluate((v) => !(v as HTMLVideoElement).paused)).toBe(true);
+    expect(await video.evaluate((v) => (v as HTMLVideoElement).muted)).toBe(true);
+    expect(await video.evaluate((v) => (v as HTMLVideoElement).loop)).toBe(true);
+    expect(await video.evaluate((v) => (v as HTMLVideoElement).playsInline)).toBe(true);
+
+    // The screen matches the video's own 9:16 shape, so the whole video shows
+    // and no controls or text at the side edges are cropped off.
+    await expect
+      .poll(() => video.evaluate((v) => (v as HTMLVideoElement).videoWidth))
+      .toBeGreaterThan(0);
+    const fit = await page.locator(".tl-phone-screen").evaluate((screen) => {
+      const videoEl = screen.querySelector("video") as HTMLVideoElement;
+      const r = screen.getBoundingClientRect();
+      return { screen: r.width / r.height, video: videoEl.videoWidth / videoEl.videoHeight };
+    });
+    expect(Math.abs(fit.screen - fit.video)).toBeLessThan(0.01);
+
+    expect(requested.some((p) => p.endsWith("student-check-in-mobile.mp4"))).toBe(true);
+    expect(requested.some((p) => p.endsWith("student-check-in-desktop.mp4"))).toBe(false);
+
+    // Scrolling away pauses it; coming back resumes it.
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect.poll(() => video.evaluate((v) => (v as HTMLVideoElement).paused)).toBe(true);
+    await scrollToStage();
+    await expect.poll(() => video.evaluate((v) => !(v as HTMLVideoElement).paused)).toBe(true);
+  });
+
+  test("resizing across 1024px swaps the device and video and keeps exactly one video playing", async ({
+    page,
+  }) => {
+    await installMocks(page);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/");
+
+    const scrollToStage = () =>
+      page.evaluate(() => {
+        const el = document.querySelector(".tl");
+        if (el) window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY + innerHeight * 0.7);
+      });
+
+    // Desktop: laptop opens and the desktop video plays.
+    await scrollToStage();
+    await expect.poll(() => page.locator(".tl-video").evaluate((v) => !(v as HTMLVideoElement).paused)).toBe(true);
+    await expect(page.locator(".tl-video")).toHaveCount(1);
+
+    // Shrink below 1024px: the laptop goes, the phone arrives and plays its own video.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(page.locator(".tl-phone-body")).toBeVisible();
+    await expect(page.locator(".tl-laptop")).toHaveCount(0);
+    await expect(page.locator(".tl-video")).toHaveCount(1);
+    expect(await page.locator(".tl-video").getAttribute("src")).toBe(
+      "/tutorial/student-check-in-mobile.mp4"
+    );
+    await scrollToStage();
+    await expect.poll(() => page.locator(".tl-video").evaluate((v) => !(v as HTMLVideoElement).paused)).toBe(true);
+
+    // Grow back: the phone goes, the laptop returns and plays its video again.
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(page.locator(".tl-laptop")).toBeVisible();
+    await expect(page.locator(".tl-phone")).toHaveCount(0);
+    await expect(page.locator(".tl-video")).toHaveCount(1);
+    expect(await page.locator(".tl-video").getAttribute("src")).toBe(
+      "/tutorial/student-check-in-desktop.mp4"
+    );
+    await scrollToStage();
+    await expect.poll(() => page.locator(".tl-video").evaluate((v) => !(v as HTMLVideoElement).paused)).toBe(true);
+  });
+
+  test("the intro plays once per session, and Skip, Replay and Enter work", async ({ page }) => {
+    await installMocks(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/");
+
+    const intro = page.locator(".iv");
+    const hint = page.locator(".scroll-hint");
+
+    // A fresh session starts on the playing video, not on the finished card.
+    await expect(intro).toBeVisible();
+    await expect(page.locator(".iv-video")).toHaveCount(1);
+    expect(await page.evaluate(() => sessionStorage.getItem("rhs-intro-seen"))).toBeNull();
+    await expect(hint).not.toHaveClass(/is-visible/);
+
+    // Skip finishes the card and records it for the session.
+    await page.locator(".iv-skip").click();
+    await expect(intro).toHaveClass(/is-done/);
+    expect(await page.evaluate(() => sessionStorage.getItem("rhs-intro-seen"))).toBe("1");
+    await expect(page.locator(".iv-replay")).toBeVisible();
+    await expect(page.locator(".iv-enter")).toBeVisible();
+
+    // The scroll cue waits for Enter, then fades in.
+    await expect(hint).not.toHaveClass(/is-visible/);
+    await expect(hint).toHaveClass(/is-visible/);
+
+    // Replay restarts the video and takes the card back to its playing state.
+    await page.locator(".iv-replay").click();
+    await expect(intro).not.toHaveClass(/is-done/);
+    await expect(page.locator(".iv-skip")).toBeVisible();
+    await expect(hint).not.toHaveClass(/is-visible/);
+    await expect
+      .poll(() => page.locator(".iv-video").evaluate((v) => !(v as HTMLVideoElement).paused))
+      .toBe(true);
+
+    // Skipping and reloading keeps the card static: no video, no second play.
+    await page.locator(".iv-skip").click();
+    await expect(intro).toHaveClass(/is-done/);
+    await page.reload();
+    await expect(intro).toHaveClass(/is-done/);
+    await expect(page.locator(".iv-video")).toHaveCount(0);
+    await expect(page.locator(".iv-replay")).toBeVisible();
+    await expect(page.locator(".iv-enter")).toBeVisible();
+
+    // Enter opens sign-in once its fade-in has finished.
+    await expect(page.locator(".iv-enter")).toHaveCSS("opacity", "1");
+    await page.locator(".iv-enter").click();
+    await expect(page).toHaveURL(/\/sign-in$/);
+    await expect(page.locator(".auth-web-main")).toBeVisible();
   });
 });
 
@@ -1001,19 +1373,7 @@ test.describe("live check-in projector", () => {
     await installMocks(page, true);
 
     await serveTodaysEvent(page);
-    await page.route(`${SUPABASE_HOST}/rest/v1/rpc/start_checkin_session`, (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        headers: { "access-control-allow-origin": "*" },
-        body: JSON.stringify({
-          ok: true,
-          token: "qa-session-token",
-          entry_code: code,
-          expires_at: new Date(Date.now() + 5 * 60 * 1000).toISOString(),
-        }),
-      })
-    );
+    await serveCheckinSession(page, code);
 
     await page.goto("/checkin");
     const start = page.getByRole("button", { name: "Start check-in" });
@@ -1060,21 +1420,7 @@ test.describe("live check-in projector", () => {
     await installMocks(page, true);
 
     await serveTodaysEvent(page);
-    let sessionStarts = 0;
-    await page.route(`${SUPABASE_HOST}/rest/v1/rpc/start_checkin_session`, (route) => {
-      sessionStarts += 1;
-      route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        headers: { "access-control-allow-origin": "*" },
-        body: JSON.stringify({
-          ok: true,
-          token: "qa-session-token",
-          entry_code: code,
-          expires_at: new Date(Date.now() + 5 * 60 * 1000).toISOString(),
-        }),
-      });
-    });
+    const session = await serveCheckinSession(page, code);
 
     await page.goto("/checkin");
     const start = page.getByRole("button", { name: "Start check-in" });
@@ -1113,7 +1459,7 @@ test.describe("live check-in projector", () => {
     expect(covers.width).toBeGreaterThanOrEqual(covers.viewportWidth - 1);
     expect(covers.height).toBeGreaterThanOrEqual(covers.viewportHeight - 1);
     // Opening the display did not mint a second session.
-    expect(sessionStarts).toBe(1);
+    expect(session.starts()).toBe(1);
 
     await page.keyboard.press("Escape");
     await expect(display).toBeHidden();

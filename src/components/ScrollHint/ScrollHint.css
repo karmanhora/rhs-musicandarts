@@ -1,0 +1,88 @@
+/* Scroll cue at the bottom of the title card. Fixed, so it never reflows the
+ * card or pushes Enter; pointer-events: none, so it is a hint and not a target.
+ * Colours reuse the title card's gold and ivory (the recorded landing-page
+ * exception in docs/DESIGN_SYSTEM.md), brightened so the cue reads at a glance
+ * on the dark card. */
+.scroll-hint {
+  position: fixed;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 0.25rem);
+  z-index: 8;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+  width: max-content;
+  max-width: calc(100vw - 1.5rem);
+  transform: translateX(-50%);
+  color: #f7ecd0;
+  text-align: center;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transform-origin: 50% 100%;
+  transition:
+    opacity var(--motion-long) var(--ease-standard),
+    transform var(--motion-long) var(--spring-snappy),
+    visibility 0s linear var(--motion-long);
+}
+
+.scroll-hint.is-visible {
+  opacity: 1;
+  visibility: visible;
+  transition:
+    opacity 420ms var(--ease-standard),
+    transform 420ms var(--spring-snappy),
+    visibility 0s linear 0s;
+}
+
+/* Pops in after Enter: starts slightly lower and smaller, settles in place. */
+.scroll-hint:not(.is-visible) .scroll-hint-label,
+.scroll-hint:not(.is-visible) .scroll-hint-chevron {
+  transform: translateY(6px) scale(0.94);
+}
+
+.scroll-hint-label,
+.scroll-hint-chevron {
+  transition: transform 420ms var(--spring-snappy);
+}
+
+.scroll-hint-label {
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  font-weight: 650;
+  line-height: 1.15;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: #fbf1d8;
+  text-shadow:
+    0 1px 2px rgb(0 0 0 / 92%),
+    0 0 14px rgb(0 0 0 / 75%);
+}
+
+.scroll-hint-chevron {
+  display: block;
+  color: #f5dfa0;
+  filter:
+    drop-shadow(0 1px 2px rgb(0 0 0 / 85%))
+    drop-shadow(0 0 8px rgb(240 205 120 / 45%));
+}
+
+/* On phones the Replay button occupies the bottom-right corner, so the cue
+ * moves to the bottom-left and wraps within the space beside it. It stays
+ * under the Enter button and still clears Replay. */
+@media (max-width: 640px) {
+  .scroll-hint {
+    left: 1rem;
+    max-width: calc(100vw - 10rem);
+    align-items: flex-start;
+    text-align: left;
+    transform: none;
+  }
+
+  .scroll-hint-label {
+    font-size: 0.8125rem;
+    white-space: normal;
+  }
+}

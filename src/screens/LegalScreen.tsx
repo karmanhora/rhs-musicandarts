@@ -31,7 +31,7 @@ interface LegalSection {
 interface LegalDoc {
   title: string;
   kicker: string;
-  updated: string;
+  updated?: string;
   /** Optional opening panel. Only the licensing notice uses it today. */
   lead?: string;
   facts?: { label: string; value: string }[];
@@ -189,10 +189,6 @@ const PRIVACY: LegalDoc = {
 const TERMS: LegalDoc = {
   title: "Terms of Use",
   kicker: "Terms",
-  updated: "Draft — no effective date yet",
-  banner:
-    "This is a draft for school/district and legal review. It is not yet in effect and " +
-    "is not legal advice. If the school adopts its own terms, those govern.",
   sections: [
     {
       heading: "1. What this is",
@@ -351,7 +347,9 @@ export function LegalScreen({ page }: { page: LegalPage }) {
         <h1 className="type-title mt-2">
           {doc.title}
         </h1>
-        <p className="mt-3 text-sm text-[var(--cue-muted)]">{doc.updated}</p>
+        {doc.updated ? (
+          <p className="mt-3 text-sm text-[var(--cue-muted)]">{doc.updated}</p>
+        ) : null}
 
         {doc.lead ? (
           <Stage motif className="mt-7 p-5 sm:p-7">

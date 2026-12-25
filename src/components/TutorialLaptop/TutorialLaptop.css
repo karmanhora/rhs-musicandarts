@@ -1,0 +1,985 @@
+/* --------------------------------------------------------------------------
+ * The scroll-driven laptop tutorial (web landing page only).
+ *
+ * A tall section holds a sticky stage. The lid rotates in 3D from closed
+ * (-95deg) to open (-8deg) with the hinge at its bottom edge. The section sits
+ * on the site's cream page colour with a soft green/gold glow behind the
+ * laptop, matching the deep-green and gold palette. Gradient stops are
+ * hard-coded here on purpose (this section is a dimensional illustration, not
+ * a themed app surface) and stay inside the recorded landing-page exception.
+ *
+ * The lid is two-sided: the screen lives on the inside face only (the back is
+ * a dark shell with hidden backface), so the video is never visible from the
+ * back or top of the lid. The base is a real keyboard deck in 3D under it.
+ * ------------------------------------------------------------------------ */
+
+/* ---------- section heading (above the tutorial stage) ---------- */
+
+.tl-head {
+  position: relative;
+  padding: clamp(3rem, 9vh, 5.5rem) 1rem clamp(1.75rem, 4.5vh, 3rem);
+  background-color: #f7f5ee;
+  text-align: center;
+  overflow-x: clip;
+}
+
+/* The same faint staff lines as the stage, kept far below the text contrast. */
+.tl-head::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    rgb(23 64 43 / 3.5%) 0 1px,
+    transparent 1px 7px,
+    rgb(23 64 43 / 3.5%) 7px 8px,
+    transparent 8px 14px,
+    rgb(23 64 43 / 3.5%) 14px 15px,
+    transparent 15px 21px,
+    rgb(23 64 43 / 3.5%) 21px 22px,
+    transparent 22px 28px,
+    rgb(23 64 43 / 3.5%) 28px 29px,
+    transparent 29px 72px
+  );
+  pointer-events: none;
+}
+
+.tl-head-inner {
+  position: relative;
+  max-width: 48rem;
+  margin: 0 auto;
+}
+
+/* Static by default; the class adds one rise/fade as the heading enters view. */
+.tl-head.is-in .tl-head-inner {
+  animation: tl-head-in 620ms var(--spring-settle) both;
+}
+
+@keyframes tl-head-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.tl-eyebrow {
+  margin: 0;
+  color: #7a5716;
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+
+.tl-heading {
+  margin: 0.65rem 0 0;
+  color: #17402b;
+  font-family: var(--font-editorial);
+  font-size: clamp(2rem, 4.6vw, 3.25rem);
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.tl {
+  position: relative;
+  height: 180vh;
+  height: 180svh;
+  background-color: #f7f5ee;
+  overflow-x: clip;
+}
+
+.tl-sticky {
+  position: sticky;
+  top: 0;
+  display: flex;
+  height: 100vh;
+  height: 100svh;
+  min-height: 26rem;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(0.5rem, 1.8vh, 1.25rem);
+  padding: 1.5rem 1rem calc(env(safe-area-inset-bottom, 0px) + 1rem);
+  overflow: hidden;
+}
+
+/* Very faint musical staff lines behind the whole stage: a five-line group
+ * repeating every 72px, kept far below the text contrast. */
+.tl-sticky::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    rgb(23 64 43 / 3.5%) 0 1px,
+    transparent 1px 7px,
+    rgb(23 64 43 / 3.5%) 7px 8px,
+    transparent 8px 14px,
+    rgb(23 64 43 / 3.5%) 14px 15px,
+    transparent 15px 21px,
+    rgb(23 64 43 / 3.5%) 21px 22px,
+    transparent 22px 28px,
+    rgb(23 64 43 / 3.5%) 28px 29px,
+    transparent 29px 72px
+  );
+  pointer-events: none;
+}
+
+/* The glow that wakes up behind the laptop as the lid rises. */
+.tl-glow {
+  position: absolute;
+  left: 50%;
+  top: 44%;
+  width: min(118vw, 900px);
+  aspect-ratio: 1.25;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(
+      circle at 46% 46%,
+      rgb(199 145 44 / 34%) 0%,
+      rgb(199 145 44 / 10%) 30%,
+      transparent 56%
+    ),
+    radial-gradient(
+      circle at 58% 54%,
+      rgb(47 122 75 / 32%) 0%,
+      rgb(23 64 43 / 12%) 34%,
+      transparent 62%
+    );
+  filter: blur(4px);
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+.tl-stage {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  width: 100%;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  perspective: 2000px;
+  perspective-origin: 50% 30%;
+}
+
+.tl-laptop {
+  position: relative;
+  width: clamp(440px, 46vw, 660px);
+  transform-style: preserve-3d;
+}
+
+/* ---------- lid ---------- */
+
+.tl-lid {
+  position: relative;
+  z-index: 2;
+  aspect-ratio: 16 / 10;
+  transform: rotateX(-116deg);
+  transform-origin: 50% 100%;
+  transform-style: preserve-3d;
+  will-change: transform;
+}
+
+/* The front face carries the bezel and screen. It is flattened, and hidden
+ * when it faces away from the viewer, so the screen never shows through the
+ * back of the lid. */
+.tl-lid-front {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  transform: translateZ(0.6px);
+}
+
+.tl-bezel {
+  position: absolute;
+  inset: 0;
+  padding: clamp(7px, 1.5vw, 13px);
+  padding-top: clamp(10px, 2vw, 18px);
+  border-radius: clamp(10px, 2vw, 18px) clamp(10px, 2vw, 18px) clamp(4px, 0.7vw, 6px)
+    clamp(4px, 0.7vw, 6px);
+  background: linear-gradient(160deg, #22392b 0%, #143324 46%, #0b1f15 100%);
+  box-shadow:
+    inset 0 1px 0 rgb(244 242 230 / 18%),
+    inset 0 -1px 0 rgb(0 0 0 / 55%),
+    0 2px 0 #081710;
+}
+
+/* The dark shell on the outside of the lid. Rotated 180deg about Y so it
+ * faces the other way, and hidden by backface-visibility from the front. */
+.tl-lid-back {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: clamp(10px, 2vw, 18px) clamp(10px, 2vw, 18px) clamp(4px, 0.7vw, 6px)
+    clamp(4px, 0.7vw, 6px);
+  background: linear-gradient(155deg, #1f3a2a 0%, #143324 44%, #0a1c13 100%);
+  box-shadow:
+    inset 0 1px 0 rgb(244 242 230 / 16%),
+    inset 0 0 0 1px rgb(199 145 44 / 14%),
+    inset 0 -2px 4px rgb(0 0 0 / 50%);
+  transform: translateZ(-0.6px) rotateY(180deg);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.tl-lid-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: clamp(32px, 7vw, 62px);
+  aspect-ratio: 1;
+  border: 1px solid rgb(199 145 44 / 55%);
+  border-radius: 50%;
+  color: #c7912c;
+  font-family: var(--font-display);
+  font-size: clamp(0.62rem, 1.4vw, 1.05rem);
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-indent: 0.14em;
+  text-transform: uppercase;
+  /* The shell face is rotated 180deg about Y, so un-mirror the mark. */
+  transform: scaleX(-1);
+}
+
+.tl-camera {
+  position: absolute;
+  left: 50%;
+  top: clamp(4px, 0.8vw, 8px);
+  width: clamp(4px, 0.6vw, 6px);
+  height: clamp(4px, 0.6vw, 6px);
+  border-radius: 50%;
+  background: #0a1610;
+  box-shadow: inset 0 0 0 1px #2f4a3a;
+  transform: translateX(-50%);
+}
+
+.tl-screen {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: clamp(4px, 0.8vw, 8px);
+  background: #0b1f15;
+}
+
+.tl-video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background: #0b1f15;
+}
+
+/* The screen brightens as the lid rises: an opacity-only wash, so the only
+ * animated properties in this section are transform and opacity. */
+.tl-screen-light {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 50% 40%, rgb(255 251 232 / 55%) 0%, transparent 62%),
+    linear-gradient(180deg, rgb(247 245 238 / 22%) 0%, transparent 42%);
+  opacity: 0;
+  pointer-events: none;
+  will-change: opacity;
+}
+
+/* ---------- base / keyboard deck ---------- */
+
+/* Reserves the vertical room the foreshortened deck projects into. Sized with
+ * the laptop width (about 0.263 x width) so the deck keeps its proportions. */
+.tl-deck {
+  position: relative;
+  height: clamp(116px, 12.1vw, 174px);
+  transform-style: preserve-3d;
+}
+
+/* A real aluminum plane hinged at the lid's bottom edge and laid back toward
+ * the viewer: rotateX(64deg) about its top edge, so it reads as a laptop deck
+ * seen from slightly above, with room for a full keyboard and trackpad. */
+.tl-base {
+  --tl-key-h: clamp(10px, 3.7vw, 34px);
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  width: 100%;
+  aspect-ratio: 100 / 60;
+  flex-direction: column;
+  align-items: center;
+  padding: 2.2% 4.5% 2.4%;
+  border-radius: 0 0 4% 4% / 0 0 24% 24%;
+  background: linear-gradient(180deg, #e3e3df 0%, #cecfcb 45%, #b3b5b1 78%, #9b9d99 100%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 70%),
+    inset 0 -2px 3px rgb(0 0 0 / 18%),
+    inset 1px 0 0 rgb(255 255 255 / 35%),
+    inset -1px 0 0 rgb(0 0 0 / 12%);
+  transform-origin: 50% 0%;
+  /* Sits 2px below the closed lid plane to avoid z-fighting when the two
+   * faces are parallel in the closed state. */
+  transform: translateY(2px) rotateX(64deg);
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+/* Thin dark barrel hinge along the back edge, just under the lid. */
+.tl-hinge {
+  position: absolute;
+  left: 6%;
+  right: 6%;
+  top: 0.4%;
+  height: 2.2%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #0a0c0b, #2e3130 18%, #565958 50%, #2e3130 82%, #0a0c0b);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 45%);
+  opacity: 0.9;
+}
+
+.tl-keyboard {
+  position: relative;
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  margin-top: 1.2%;
+}
+
+/* Speaker grilles flank the key well, like a MacBook deck. */
+.tl-speaker {
+  position: absolute;
+  top: 1%;
+  width: 3.4%;
+  height: 68%;
+  background-image: radial-gradient(circle, #5d5f5c 0 24%, transparent 28%);
+  background-size: clamp(2px, 0.42vw, 4px) clamp(2px, 0.42vw, 4px);
+  opacity: 0.6;
+}
+
+.tl-speaker--left {
+  left: 0.6%;
+}
+
+.tl-speaker--right {
+  right: 0.6%;
+}
+
+/* The recessed black key well. */
+.tl-keyboard-well {
+  display: flex;
+  width: 88%;
+  flex-direction: column;
+  gap: clamp(1px, 0.32vw, 3px);
+  padding: clamp(3px, 0.75vw, 7px);
+  border-radius: clamp(3px, 0.7vw, 7px);
+  background: #0c0e0d;
+  box-shadow:
+    inset 0 1px 2px rgb(0 0 0 / 80%),
+    0 1px 0 rgb(255 255 255 / 45%);
+}
+
+.tl-key-row {
+  display: flex;
+  gap: clamp(1px, 0.32vw, 3px);
+  height: var(--tl-key-h);
+}
+
+.tl-key {
+  display: flex;
+  min-width: 0;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: clamp(2px, 0.42vw, 5px);
+  background: linear-gradient(180deg, #313433 0%, #1c1f1e 55%, #131514 100%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 10%),
+    inset 0 -1px 0 rgb(0 0 0 / 60%),
+    0 1px 0 rgb(0 0 0 / 40%);
+  color: rgb(255 255 255 / 72%);
+  font-family: var(--font-sans);
+  font-size: clamp(4px, 0.72vw, 9px);
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.tl-key-label {
+  display: block;
+  transform: translateY(0.02em);
+}
+
+.tl-key--power {
+  position: relative;
+}
+
+.tl-key--power::after {
+  content: "";
+  width: 36%;
+  aspect-ratio: 1;
+  border: 1px solid rgb(255 255 255 / 48%);
+  border-radius: 50%;
+}
+
+.tl-key-stack {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: clamp(1px, 0.32vw, 3px);
+  height: 100%;
+}
+
+.tl-key-stack .tl-key {
+  flex: 1 1 0;
+  height: auto;
+}
+
+.tl-key--arrow {
+  font-size: clamp(3px, 0.55vw, 7px);
+}
+
+/* The large glass trackpad, centered below the keyboard. */
+.tl-trackpad {
+  display: block;
+  width: 37%;
+  height: 21%;
+  margin-top: 2.2%;
+  border: 1px solid rgb(120 122 118 / 55%);
+  border-radius: clamp(2px, 0.5vw, 5px);
+  background: linear-gradient(180deg, #cdcec9 0%, #bfc0bc 100%);
+  box-shadow:
+    inset 0 1px 2px rgb(255 255 255 / 50%),
+    inset 0 -1px 2px rgb(0 0 0 / 10%),
+    0 1px 1px rgb(0 0 0 / 12%);
+}
+
+.tl-shadow {
+  position: absolute;
+  left: 50%;
+  bottom: -clamp(8px, 1.6vw, 16px);
+  width: 88%;
+  height: clamp(14px, 2.4vw, 22px);
+  transform: translateX(-50%) scale(0.55);
+  border-radius: 50%;
+  background: radial-gradient(
+    ellipse at center,
+    rgb(15 46 31 / 42%) 0%,
+    rgb(15 46 31 / 20%) 45%,
+    transparent 72%
+  );
+  opacity: 0.12;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+/* ---------- phone (below 1024px) ---------- */
+
+/* The phone mockup: rounded frame, thin dark bezel, side buttons and a soft
+ * shadow. The video fills the screen; no status bar or notch is drawn on top.
+ * The start pose (tilt, offset, scale, opacity) is set by the GSAP timeline, not
+ * in CSS: a CSS 3D start pose makes GSAP keep a leftover Z rotation. The phone
+ * sits below the fold until the first scroll, so no flash is visible. */
+.tl-phone {
+  position: relative;
+  width: min(66vw, 320px);
+  transform-style: preserve-3d;
+}
+
+/* No aspect-ratio on the frame: the screen below is 9:16 (the video's own
+ * shape) and the frame wraps it, so the whole video shows with no side crop. */
+.tl-phone-body {
+  position: relative;
+  width: 100%;
+  padding: clamp(5px, 1.4vw, 8px);
+  border-radius: clamp(30px, 8vw, 44px);
+  background: linear-gradient(160deg, #22392b 0%, #143324 44%, #07130d 100%);
+  box-shadow:
+    inset 0 1px 0 rgb(244 242 230 / 18%),
+    inset 0 0 0 1px rgb(199 145 44 / 16%),
+    inset 0 -1px 0 rgb(0 0 0 / 60%),
+    0 2px 0 #081710;
+  opacity: 0.35;
+  transform-style: preserve-3d;
+  will-change: transform, opacity;
+}
+
+.tl-phone-screen {
+  position: relative;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 9 / 16;
+  overflow: hidden;
+  border-radius: clamp(24px, 6.8vw, 37px);
+  background: #0b1f15;
+}
+
+.tl-phone-screen .tl-screen-light {
+  border-radius: inherit;
+}
+
+/* Side buttons sit just proud of the frame. */
+.tl-phone-btn {
+  position: absolute;
+  width: 3px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #0a140f, #2c4235 60%, #0a140f);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 35%);
+}
+
+.tl-phone-btn--silent {
+  left: -3px;
+  top: 15%;
+  height: 3.2%;
+}
+
+.tl-phone-btn--volup {
+  left: -3px;
+  top: 21.5%;
+  height: 6.4%;
+}
+
+.tl-phone-btn--voldown {
+  left: -3px;
+  top: 29.5%;
+  height: 6.4%;
+}
+
+.tl-phone-btn--power {
+  right: -3px;
+  top: 24%;
+  height: 9.5%;
+  background: linear-gradient(90deg, #0a140f, #2c4235 40%, #0a140f);
+}
+
+.tl-shadow--phone {
+  bottom: -clamp(10px, 2vw, 18px);
+  width: 72%;
+  height: clamp(12px, 3vw, 22px);
+}
+
+/* ---------- step captions ---------- */
+
+/* Desktop: steps 1 and 3 left of the laptop, steps 2 and 4 right. */
+.tl-layout {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  width: 100%;
+  flex: 1 1 auto;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: clamp(0.35rem, 1vw, 1rem);
+}
+
+.tl-layout .tl-stage {
+  flex: none;
+  width: 100%;
+  min-width: 0;
+}
+
+.tl-steps {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  flex-direction: column;
+  list-style: none;
+}
+
+/* The opposite padding shifts one column up and the other down, so the four
+ * captions stagger vertically around the laptop. */
+.tl-steps--left {
+  align-items: flex-end;
+  justify-self: end;
+  gap: clamp(2rem, 11vh, 6.5rem);
+  padding-bottom: clamp(2.5rem, 12vh, 7rem);
+}
+
+.tl-steps--right {
+  align-items: flex-start;
+  justify-self: start;
+  gap: clamp(2rem, 11vh, 6.5rem);
+  padding-top: clamp(2.5rem, 12vh, 7rem);
+}
+
+.tl-step {
+  display: flex;
+  max-width: 100%;
+  align-items: flex-start;
+  gap: clamp(0.4rem, 0.85vw, 0.8rem);
+  opacity: 0.35;
+  transition:
+    opacity 0.35s ease,
+    transform 0.35s ease;
+  will-change: transform, opacity;
+}
+
+.tl-step-text {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.tl-step--left .tl-step-text {
+  align-items: flex-end;
+  text-align: right;
+}
+
+.tl-step--right .tl-step-text {
+  align-items: flex-start;
+  text-align: left;
+}
+
+.tl-step-num {
+  display: inline-flex;
+  width: 1.55rem;
+  height: 1.55rem;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgb(199 145 44 / 60%);
+  border-radius: 50%;
+  background: rgb(255 251 232 / 55%);
+  color: #7a5716;
+  font-family: var(--font-sans);
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1;
+  transition:
+    background-color 0.35s ease,
+    border-color 0.35s ease,
+    color 0.35s ease;
+}
+
+.tl-step.is-active .tl-step-num {
+  border-color: #c7912c;
+  background: #c7912c;
+  color: #fffaf0;
+}
+
+.tl-step-title {
+  margin: 0;
+  color: #17402b;
+  font-family: var(--font-display);
+  font-size: clamp(1rem, 1.3vw, 1.35rem);
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.005em;
+}
+
+.tl-step-line {
+  margin: 0;
+  color: #2b4636;
+  font-family: var(--font-sans);
+  font-size: clamp(0.8125rem, 0.95vw, 0.9375rem);
+  font-weight: 500;
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+
+/* Active caption: full opacity, nudged and scaled toward the laptop. */
+.tl-step--left.is-active {
+  opacity: 1;
+  transform: translateX(0.4rem) scale(1.03);
+  transform-origin: 100% 50%;
+}
+
+.tl-step--right.is-active {
+  opacity: 1;
+  transform: translateX(-0.4rem) scale(1.03);
+  transform-origin: 0% 50%;
+}
+
+/* Hand-drawn curved arrow. Inactive: faint, fully drawn. Active: gold and
+ * drawn in with stroke-dashoffset (pathLength=1), head after the line. */
+.tl-arrow {
+  width: clamp(46px, 4.4vw, 76px);
+  height: auto;
+  flex: 0 0 auto;
+  margin-top: 0.15rem;
+  overflow: visible;
+}
+
+.tl-arrow--right {
+  transform: scaleX(-1);
+}
+
+.tl-arrow path {
+  fill: none;
+  stroke: #5f7667;
+  stroke-width: 3.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+  opacity: 0.5;
+  transition:
+    stroke 0.3s ease,
+    opacity 0.3s ease;
+}
+
+.tl-step.is-active .tl-arrow path {
+  stroke: #b8831f;
+  opacity: 1;
+  animation: tl-arrow-draw 0.55s cubic-bezier(0.3, 0.7, 0.2, 1) both;
+}
+
+.tl-step.is-active .tl-arrow-head {
+  animation-delay: 0.2s;
+}
+
+@keyframes tl-arrow-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* ---------- mobile step strip (below 1024px) ---------- */
+
+.tl-mobile-sync {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  width: min(92vw, 30rem);
+  flex-direction: column;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.tl-progress {
+  display: flex;
+  width: 100%;
+  gap: 6px;
+}
+
+.tl-progress-seg {
+  height: 5px;
+  flex: 1 1 0;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgb(23 64 43 / 14%);
+}
+
+.tl-progress-fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #2f7a4b 0%, #c7912c 100%);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  will-change: transform;
+}
+
+.tl-mobile-captions {
+  display: grid;
+  width: 100%;
+}
+
+/* All four captions share one grid cell, so the strip is as tall as the
+ * tallest caption and the cross-fade never shifts the layout. */
+.tl-step--mobile {
+  display: flex;
+  grid-area: 1 / 1;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  text-align: center;
+  opacity: 0;
+  transform: translateY(6px) scale(0.98);
+  pointer-events: none;
+  transition:
+    opacity 0.18s ease,
+    transform 0.18s ease;
+}
+
+.tl-step--mobile .tl-step-title {
+  font-size: clamp(1.05rem, 4.6vw, 1.3rem);
+}
+
+.tl-step--mobile .tl-step-line {
+  font-size: clamp(0.85rem, 3.6vw, 0.95rem);
+}
+
+.tl-step--mobile.is-active {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 0.3s ease 0.12s,
+    transform 0.3s ease 0.12s;
+}
+
+/* Mobile reduced motion: all four captions stacked under the phone. */
+.tl-steps--stack {
+  width: min(92vw, 26rem);
+  gap: 1rem;
+}
+
+.tl-step--stack {
+  align-items: flex-start;
+  text-align: left;
+}
+
+.tl-step--stack .tl-step-text {
+  gap: 0.15rem;
+}
+
+/* ---------- CTA under the device ---------- */
+
+/* The face, weave and gold piping come from the intro Enter button rules in
+ * index.css (`.welcome-landing .tl-enter`); this only adds the settle-in
+ * reveal and keeps the button out of the tab order until it is shown. */
+/* Higher specificity than `.welcome-landing .tl-enter` in index.css so this
+ * full transition list (including the rise) always applies, whatever order
+ * the bundled stylesheets load in. */
+.welcome-landing .tl .tl-cta {
+  position: relative;
+  z-index: 2;
+  flex: 0 0 auto;
+  text-decoration: none;
+  opacity: 0;
+  transform: translateY(10px);
+  pointer-events: none;
+  /* Same fade timing and face transitions as the intro Enter button, plus
+   * the short rise as the device settles. */
+  transition:
+    opacity 0.8s ease 0.4s,
+    transform 0.8s var(--spring-settle) 0.4s,
+    background-color var(--motion-base) var(--ease-standard),
+    box-shadow var(--motion-base) var(--ease-standard);
+}
+
+.welcome-landing .tl .tl-cta.is-open {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+
+/* ---------- reduced motion: already open, no scrub ---------- */
+
+.tl.is-reduced .tl-lid {
+  transform: rotateX(-8deg);
+}
+
+.tl.is-reduced .tl-phone-body {
+  opacity: 1;
+  transform: none;
+}
+
+.tl.is-reduced .tl-glow {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1);
+}
+
+.tl.is-reduced .tl-shadow {
+  opacity: 1;
+  transform: translateX(-50%) scale(1);
+}
+
+.tl.is-reduced .tl-screen-light {
+  opacity: 0.55;
+}
+
+.tl.is-reduced .tl-step {
+  opacity: 1;
+  transform: none;
+  transition: none;
+}
+
+.tl.is-reduced .tl-arrow path {
+  animation: none;
+  stroke: #b8831f;
+  opacity: 0.9;
+}
+
+.welcome-landing .tl.is-reduced .tl-cta {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+  transition: none;
+}
+
+/* Reduced motion: the section collapses to one screen, no dead scroll. */
+.tl.is-reduced {
+  height: auto;
+}
+
+.tl.is-reduced .tl-sticky {
+  position: relative;
+  height: auto;
+  min-height: 0;
+  padding-block: clamp(2rem, 6vh, 4rem);
+}
+
+/* ---------- narrow screens ---------- */
+
+@media (max-width: 480px) {
+  .tl-laptop {
+    width: min(84vw, 420px);
+  }
+}
+
+@media (max-width: 480px) {
+  .tl-phone {
+    width: min(68vw, 310px);
+  }
+}
+
+/* Short landscape phones and tablets: keep the whole phone and caption on one
+ * screen by sizing the phone from the viewport height. */
+@media (max-width: 1023px) and (max-height: 620px) {
+  .tl-phone {
+    width: min(46svh, 300px);
+  }
+}
+
+@media (max-height: 480px) {
+  .tl-sticky {
+    gap: 0.25rem;
+    padding-block: 0.75rem;
+  }
+
+  .tl-laptop {
+    width: min(50vw, 460px);
+  }
+
+  .tl-deck {
+    height: clamp(96px, 9.5vw, 122px);
+  }
+
+  .tl-steps--left {
+    padding-bottom: 1rem;
+    gap: 1rem;
+  }
+
+  .tl-steps--right {
+    padding-top: 1rem;
+    gap: 1rem;
+  }
+
+  .welcome-landing .tl .tl-cta {
+    min-height: 44px;
+    padding: 0.6rem 1rem;
+    font-size: 1rem;
+  }
+}

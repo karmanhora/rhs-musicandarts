@@ -64,3 +64,6 @@ raw/
 
 # Scratch screenshots and screen recordings from local testing.
 /.tmp-*/
+
+# Impeccable design hook state (machine-local config, consent and cache).
+.impeccable/

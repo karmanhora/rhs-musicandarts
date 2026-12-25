@@ -199,27 +199,132 @@ states are the app's. No new palette or hardcoded colour is added — the
 clip's own colours belong to the footage. This reuses the title card's
 recorded gold and font exception above.
 
-### Nothing below it
+### The scroll-driven device tutorial (24 December 2026)
 
-There is no second section. The title card is the whole public front door
-(owner request, 13 December 2026: "I just want this as one web landing page").
+Below the title card, a web-only section teaches student check-in. A scroll cue
+("Scroll down to see more" with a chevron) pops in at the bottom of the first
+screen once the intro finishes or is skipped, and fades out as soon as scrolling
+starts. It is a hint, not a control: fixed, pointer-events none, so it never
+moves Enter or takes a tap. Under reduced motion it is static (no bounce).
+
+`src/components/TutorialLaptop/` is a 180svh section with a sticky stage
+(position: sticky only — nothing is pinned and scroll is never hijacked). One
+device renders per screen size, chosen with `matchMedia("(min-width: 1024px)")`.
+
+At 1024px and up it is the laptop. As the visitor scrolls, a CSS 3D laptop opens:
+the lid rotates from -116deg (closed, flat over and hiding the keyboard) to
+-8deg (open, slight tilt) about its bottom hinge, driven by GSAP + ScrollTrigger
+scrub. The base is a real keyboard deck and trackpad under the lid. The lid has
+two faces: the screen is on the inside face only, and a dark shell with a small
+gold RHS ring backs it, so the video is never seen from the top or back of the
+lid.
+
+Below 1024px it is a phone mockup: rounded frame, thin dark bezel, side buttons
+and a soft shadow, with no drawn status bar or notch because the video fills the
+screen. Scroll scrubs it from a tilted, scaled-down pose (`rotateX`/`rotateY`,
+lower and smaller) to a settled, flat stance. It shares the laptop's sticky
+stage, green/gold glow, shadow and scroll trigger.
+
+Each device has its own video in `public/tutorial/`: desktop at
+`student-check-in-desktop.mp4` (silent, 16:9, about 17 s) and mobile at
+`student-check-in-mobile.mp4` (silent, vertical, about 15 s), each with a
+matching `-poster.jpg`. Only the active device's `<video>` is in the DOM, so
+phones never download the desktop file and desktops never download the mobile
+file. Both are real `<video>` elements: muted, `playsInline`, `loop`,
+`preload="none"` with a poster. A video starts only when its device is open and
+the stage is in view (IntersectionObserver plus scroll progress), pauses when the
+stage leaves view, and resumes when it comes back. If autoplay is refused, native
+controls appear. Crossing 1024px, by resize or rotation, swaps the device and
+video and rebuilds the timeline.
+
+Four numbered step captions (`src/components/TutorialLaptop/TutorialSteps.tsx`)
+follow the video's own `currentTime` — never a separate timer: "Open the app",
+"Tap Check in", "You're in" and "Done" (see `STEP_RANGES` for the per-video beat
+times, measured from the two clips). At 1024px and up, steps 1 and 3 sit left of
+the laptop and steps 2 and 4 sit right, staggered vertically on the cream stage
+with a faint staff-line texture behind. Each has a curved SVG arrow (decorative,
+`aria-hidden`) pointing at the screen. The active caption is full opacity, nudged
+toward the laptop, and its arrow draws in gold via `stroke-dashoffset`; inactive
+captions sit at 35% opacity with faded arrows. Pausing the video freezes them;
+play resumes the sync; the loop wrap to 0 resets to step 1. Below 1024px there
+are no side captions: under the phone a four-segment bar fills with the active
+step's progress and only the active caption (number, title, one line) shows,
+cross-fading between steps. The old single caption line ("Check in in seconds —
+scan or type the code") was removed as redundant.
+
+Reduced motion shows the laptop already open or the phone settled, paused, with
+native video controls, no scrub and no dead scroll height. All four captions are
+static and fully visible in their positions, with no arrow draw animation; on
+the phone they stack under the device instead of the progress bar. Inside the Capacitor
+iOS shell the section and the scroll cue do not render (the route goes to
+sign-in), and the page never mounts them.
+
+Above the stage, in normal flow on the same cream, a section heading rises and
+fades in once on scroll: eyebrow "HOW CHECK-IN WORKS" over the Fraunces display
+line "Check-in, without the paper sheet". Under the device and captions, an
+Enter link to `/sign-in` repeats the intro's woven-gold face (the
+`.welcome-landing .tl-enter` rules in `src/index.css`) and fades and rises in
+once the device has settled open (`progress >= 0.68`), so a visitor never
+scrolls back up to act. It is not tabbable or visible before then; reduced
+motion shows it static and focusable.
+
+A viewing always starts at t=0 (the splash) with step 1 active, and a paused
+video in the final "Done" step restarts from 0 on resume rather than resuming
+at the loop boundary. The captions remain derived only from `currentTime`.
+
+### The director and teacher section (25 December 2026)
+
+Below the cream tutorial stage and above the legal notice, a web-only section
+(`src/components/TeacherSection/`) keeps the cream stage and frames the product
+as a concert program. A hairline gold rule separates it from the tutorial; a
+faint staff-line texture continues behind it. The centred header carries the
+gold letterspaced eyebrow "REDMOND HIGH SCHOOL · MUSIC & ARTS", the Fraunces
+display headline "Attendance, handled.", the subline "For directors who'd rather
+be conducting." and a small gold staff-line-and-note ornament.
+
+One product panel follows: a warm-white card with a thin border, large radius
+and soft shadow. Its header row is "Jazz Ensemble";
+the stats row reads 42 checked in / 6 on the way / 0 clipboards (three across at
+every width); below sits the director-tour frame, 16:9 and rounded. The clip is
+not supplied yet, so a placeholder frame with the same dimensions holds the
+space and no file is requested; setting `TOUR_VIDEO_READY` in
+`TeacherSection.tsx` swaps in `public/tutorial/director-tour.mp4` (muted,
+`playsInline`, `loop`, `preload="none"`, poster, plays in view and pauses
+off-screen, native controls when autoplay is refused or motion is reduced).
+All numbers are demo data; no student names and no privacy or compliance claims
+appear.
+
+Under the panel the features are set as a concert program in serif with roman
+numerals, dotted leaders and one line each: Live Roster, Absence Requests,
+Analytics, Roles. On phones the detail line drops under its title while the
+leader shortens to the row edge. The CTA "Bring it to your program" goes to
+`/sign-in` and reuses the landing's woven-gold Enter face
+(`.welcome-landing .ts-cta` in `src/index.css`), full-width on phones, with the
+proof line "Built for Redmond High School Music & Arts · Demo data shown" below.
+The header, panel, program rows and CTA rise and fade in once when the section
+scrolls into view; reduced motion shows them static.
+
+This section and the tutorial stage are the second recorded colour exception,
+narrow on purpose: both sit on the site cream (`#f7f5ee`) with deep-green
+(`#17402b`, `#143324`) and gold (`#c7912c`) accents hard-coded inside
+their own CSS files. The palette is the site's existing green/cream/gold. The
+Enter face reuses the landing's `--amp-*` variables. Two house colours remain in
+`:root` — `--cue-house-ink` and `--cue-house-dark` — as channel triples, for the
+title card and the legal notice. No other section adds colour, glow or a second
+art direction.
+
+### The legal notice closes the page
+
 The still hero, the member list, the program cards and the footer band were
-removed with `src/components/house/HouseHero.tsx` and `public/intro/hero.jpg`.
-
-One line sits under the card: the copyright, then Privacy Policy, Terms of Use
-and Copyright & Licensing. It is on the same near-black house as the card, in
-both themes, and it is the only other element on the page. The notices must stay
-one tap from the front door
-([privacy/WEBSITE_LEGAL_CHANGES.md](privacy/WEBSITE_LEGAL_CHANGES.md)). On a
-phone (640px and under) the card gives up the notice's height, so the copyright
-and links sit on the first screen above Safari's bottom bar. Tablet and desktop
-keep the full-height card with the line below it.
-
-That keeps the exception narrow: the title card is the only screen allowed to
-play footage, and no image appears outside it. Two house colours remain in
-`:root` — `--cue-house-ink` and `--cue-house-dark` — as channel triples, because
-the surface is the darkened house in both themes. No gradient, glow or second
-art direction appears anywhere else.
+removed on 13 December 2026 at the owner's request ("I just want this as one web
+landing page"). One legal line now sits below the laptop tutorial: the
+copyright, then Privacy Policy, Terms of Use and Copyright & Licensing. It is on
+the near-black house, in both themes. On phones the title card keeps the full
+first screen and the notice is reached by scrolling to the bottom. The ombudsman
+note in [privacy/WEBSITE_LEGAL_CHANGES.md](privacy/WEBSITE_LEGAL_CHANGES.md)
+that the notices be one tap from the front door predates this section; the
+landing guard in `e2e/qa-guard.spec.ts` now checks the notice closes the page
+below the tutorial at 390×664.
 
 ## Page treatments (personal background)
 
