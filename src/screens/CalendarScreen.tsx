@@ -1055,13 +1055,13 @@ export function CalendarScreen() {
               <Field
                 label="Ends"
                 hint={
-                  // The end time is what closes check-in: with one saved, the
-                  // QR code stops working the moment the event does
-                  // (`record_checkin_for_session`). Without one, check-in stays
-                  // open for 24 hours after the start, which is the state a
-                  // teacher reporting "the code still works" is usually in.
+                  // Timed events close check-in a grace window after the start
+                  // (default 60 minutes, set on the Attendance screen), not at
+                  // the end time — a short rehearsal's code keeps working past
+                  // its end while the window is open. The end time still sets
+                  // when the 48-hour "I was here" correction window starts.
                   form.checkin_mode === "qr" || form.checkin_mode === "both"
-                    ? "Check-in stops when this time passes. Left empty, the code keeps working for 24 hours after the start."
+                    ? "Used for the schedule and as the start of the 48-hour correction window. Check-in itself stays open for the grace window after the start (60 min by default)."
                     : "Leave empty if you don't know — it's optional."
                 }
               >

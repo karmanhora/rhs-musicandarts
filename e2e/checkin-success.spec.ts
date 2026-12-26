@@ -272,12 +272,13 @@ test.describe("check-in confirmation", () => {
 });
 
 /**
- * The event's scheduled end time is what closes check-in, and the rule lives in
- * the database: `record_checkin_for_session` refuses a scan or a typed code past
- * `coalesce(end_date, date + 24 hours)`, and `security_verification_v2.sql`
- * pins that. These two tests are the other half — that the screens agree with it
- * instead of leaving a student a form that cannot work, or a code on the wall
- * for an event that is over.
+ * Check-in closes at start + the program's grace window for a timed event (the
+ * saved end time for an all-day one), and the rule lives in the database:
+ * `record_checkin_for_session` refuses a scan or a typed code past
+ * `event_checkin_closes_at`, and `security_verification_v2.sql` pins that.
+ * These two tests are the other half — that the screens agree with it instead
+ * of leaving a student a form that cannot work, or a code on the wall for an
+ * event whose window is over.
  */
 test.describe("check-in closure", () => {
   test.setTimeout(300_000);
@@ -293,7 +294,8 @@ test.describe("check-in closure", () => {
     await page.goto(`/checkin?token=${TOKEN}`);
 
     await expect(page.getByText("Check-in has closed")).toBeVisible({ timeout: 240_000 });
-    await expect(page.getByText(/stopped taking check-ins at its scheduled end time/)).toBeVisible();
+    await expect(page.getByText(/check-in window for this event has closed/)).toBeVisible();
+    await expect(page.getByText(/“I was here” within 48 hours/)).toBeVisible();
     await expect(page.getByText("You're checked in!")).toHaveCount(0);
     await expect(page.locator(".cue-success-mark")).toHaveCount(0);
     // The same refusal a refresh produces: one submission, no success.

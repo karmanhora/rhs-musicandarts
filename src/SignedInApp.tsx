@@ -312,7 +312,7 @@ function ProgramRoutes() {
         <Route
           path="/absences"
           element={
-            <AnyPermissionGate anyOf={["absence.request_self", "absence.review"]}>
+            <AnyPermissionGate anyOf={["absence.request_self", "absence.review", "correction.review"]}>
               <AbsenceScreen />
             </AnyPermissionGate>
           }

@@ -30,26 +30,26 @@ import {
   SectionTitle,
   Sheet,
   Skeleton,
+  cn,
   useToast,
 } from "../components/ui";
 import { ProfileForm } from "../components/ProfileForm";
 import { CapabilityList, RoleBadges } from "../components/CapabilityList";
 import { SectionChooserSheet } from "../components/SectionChooserSheet";
+import { AttendanceClaim } from "../components/AttendanceClaim";
 import {
   getMyAttendancePct,
   getMyAttendanceTrend,
+  listMyCorrectionRequests,
   setProgramActive,
 } from "../lib/rpc";
-import type { MyAttendanceRow } from "../lib/types";
+import type { CorrectionRequestRow, MyAttendanceRow } from "../lib/types";
 import { usePrograms } from "../hooks/usePrograms";
 import { useAuth } from "../hooks/useAuth";
-import {
-  APP_NAME,
-  ATTENDANCE_STATUS_CHIP,
-  ATTENDANCE_STATUS_LABEL,
-  ORG_NAME,
-  ROLE_LABEL,
-} from "../lib/constants";
+import { useCheckinGrace } from "../hooks/useCheckinGrace";
+import { useNow } from "../hooks/useNow";
+import { attendanceRowBadge } from "../lib/corrections";
+import { APP_NAME, ORG_NAME, ROLE_LABEL } from "../lib/constants";
 import { fmtDate, relativeDay } from "../lib/date";
 
 /**
@@ -92,6 +92,9 @@ export function ProfileScreen() {
 
   const [pct, setPct] = useState<number | null>(null);
   const [trend, setTrend] = useState<MyAttendanceRow[]>([]);
+  const [claims, setClaims] = useState<CorrectionRequestRow[]>([]);
+  const { graceMinutes } = useCheckinGrace(programId);
+  const now = useNow(30_000);
   const [refusal, setRefusal] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -107,9 +110,12 @@ export function ProfileScreen() {
     if (!programId) return;
     setLoading(true);
     setError(null);
-    const [pctResponse, trendResponse] = await Promise.all([
+    const [pctResponse, trendResponse, claimsResponse] = await Promise.all([
       getMyAttendancePct(programId),
-      getMyAttendanceTrend(programId, 8),
+      // Deeper than the eight shown so a recent absent event never scrolls out
+      // of reach while its 48-hour correction window is still open.
+      getMyAttendanceTrend(programId, 20),
+      listMyCorrectionRequests(programId, 50),
     ]);
 
     if (pctResponse.error) {
@@ -126,6 +132,7 @@ export function ProfileScreen() {
         : trendResponse.message
     );
     setTrend(trendResponse.rows);
+    setClaims(claimsResponse.rows);
     setLoading(false);
   }, [programId]);
 
@@ -288,17 +295,28 @@ export function ProfileScreen() {
 
               {trend.length > 0 ? (
                 <ul className="cue-list">
-                  {trend.map((row) => (
-                    <li key={row.id} className="flex items-center gap-3 px-4 py-2.5">
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-semibold">{row.name}</span>
-                        <span className="type-meta block tabular">{relativeDay(row.date)}</span>
-                      </span>
-                      <Badge className={ATTENDANCE_STATUS_CHIP[row.status]}>
-                        {ATTENDANCE_STATUS_LABEL[row.status]}
-                      </Badge>
-                    </li>
-                  ))}
+                  {trend.slice(0, 8).map((row) => {
+                    const badge = attendanceRowBadge(row, claims, now, graceMinutes);
+                    return (
+                      <li key={row.id} className="px-4 py-3">
+                        <div className="flex items-start gap-3">
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-sm font-semibold">{row.name}</span>
+                            <span className="type-meta block tabular">{relativeDay(row.date)}</span>
+                          </span>
+                          <Badge key={badge.key} className={cn("cue-status-pop", badge.chip)}>
+                            {badge.label}
+                          </Badge>
+                        </div>
+                        <AttendanceClaim
+                          row={row}
+                          claims={claims}
+                          graceMinutes={graceMinutes}
+                          onChanged={load}
+                        />
+                      </li>
+                    );
+                  })}
                 </ul>
               ) : null}
             </div>

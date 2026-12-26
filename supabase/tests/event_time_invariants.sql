@@ -92,7 +92,10 @@ insert into public.events
    attendance_requirement, late_minutes, created_by)
 values
   ('43000000-0000-4000-8000-000000000103', '43000000-0000-4000-8000-0000000000a1',
-   'ETI Timed', 'rehearsal', now() - interval '4 hours', now() + interval '1 hour',
+   -- Started 30 minutes ago with a 15-minute late threshold: past the
+   -- threshold, still inside the default 60-minute check-in grace window
+   -- (migration 20261226120000), so the scan is Late rather than closed.
+   'ETI Timed', 'rehearsal', now() - interval '30 minutes', now() + interval '1 hour',
    false, 'qr', 'required', 15, '43000000-0000-4000-8000-000000000001');
 
 -- D fixture: an all-day event whose stored date is midnight, with the form's

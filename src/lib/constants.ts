@@ -1,6 +1,8 @@
 import type {
   AbsenceStatus,
   AttendanceAuditEntry,
+  ClaimedArrival,
+  CorrectionStatus,
   AttendanceRequirement,
   AttendanceStatus,
   CheckinMode,
@@ -200,7 +202,28 @@ export const HISTORY_SOURCE_LABEL: Record<AttendanceAuditEntry["source"], string
   bulk: "Bulk action",
   check_in: "Student check-in",
   absence_request: "Absence decision",
+  correction_request: "Check-in claim",
   system: "Automatic",
+};
+
+/** Pending / Approved / Denied / Resolved for an "I was here" claim. */
+export const CORRECTION_STATUS_LABEL: Record<CorrectionStatus, string> = {
+  pending: "Pending director review",
+  approved: "Approved",
+  denied: "Denied",
+  superseded: "Resolved by staff",
+};
+
+export const CORRECTION_STATUS_CHIP: Record<CorrectionStatus, string> = {
+  pending: "bg-[var(--cue-late-bg)] text-[var(--cue-late)]",
+  approved: "bg-[var(--cue-present-bg)] text-[var(--cue-present)]",
+  denied: "bg-[var(--cue-absent-bg)] text-[var(--cue-absent)]",
+  superseded: "bg-[var(--cue-excused-bg)] text-[var(--cue-excused)]",
+};
+
+export const CLAIMED_ARRIVAL_LABEL: Record<ClaimedArrival, string> = {
+  on_time: "On time",
+  late: "Late",
 };
 
 /** A status filter value, including "none" for "no record". */

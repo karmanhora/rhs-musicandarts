@@ -430,14 +430,20 @@ function AccountSheet({
             trailing={<ChevronRight aria-hidden="true" className="h-4 w-4 text-[var(--cue-subtle)]" />}
             onClick={() => go("/settings")}
           />
-          {app.can("absence.request_self") || app.can("absence.review") ? (
+          {app.can("absence.request_self") ||
+          app.can("absence.review") ||
+          app.can("correction.review") ? (
             <Row
               icon={<CalendarDays className="h-4 w-4" />}
               title="Absences"
               subtitle={
-                app.can("absence.review")
-                  ? "Review requests and ask for your own"
-                  : "Ask to miss an event and follow the answer"
+                app.can("absence.review") && app.can("correction.review")
+                  ? "Absence requests, check-in claims, and your own"
+                  : app.can("correction.review")
+                    ? "Review “I was here” check-in claims"
+                    : app.can("absence.review")
+                      ? "Review requests and ask for your own"
+                      : "Ask to miss an event and follow the answer"
               }
               trailing={<ChevronRight aria-hidden="true" className="h-4 w-4 text-[var(--cue-subtle)]" />}
               onClick={() => go("/absences")}

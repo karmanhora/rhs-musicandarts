@@ -30,6 +30,7 @@ import { fetchEvents, fetchSessionForEvent } from "../lib/queries";
 import { recordAttendance, recordAttendanceByCode } from "../lib/rpc";
 import type { RpcResponse } from "../lib/rpc";
 import {
+  checkinClosesLabel,
   checkinWindow,
   isCheckinClosedMessage,
   loadRecordedCheckins,
@@ -37,6 +38,7 @@ import {
 } from "../lib/checkin";
 import type { CheckinKind } from "../lib/checkin";
 import { useNow } from "../hooks/useNow";
+import { useCheckinGrace } from "../hooks/useCheckinGrace";
 import type { EventRow, RpcResult } from "../lib/types";
 import { usePrograms } from "../hooks/usePrograms";
 import { CHECKIN_CODE_LENGTH, CHECKIN_MODE_LABEL, eventTypeLabel } from "../lib/constants";
@@ -209,10 +211,11 @@ function TokenResult({ token }: { token: string }) {
  * What a student is shown when the event's check-in window has closed.
  *
  * The rule is the database's, not this screen's: `record_checkin_for_session`
- * refuses a scan past the event's saved end time, so a refreshed page, an old QR
- * code or a check-in screen left open all end here — there is no client path
- * that can accept one. `onRetry` exists only so a student who scanned the wrong
- * project's code is not stuck.
+ * refuses a scan past the event's check-in close (start + the program's grace
+ * window for a timed event, the saved end for an all-day one), so a refreshed
+ * page, an old QR code or a check-in screen left open all end here — there is
+ * no client path that can accept one. `onRetry` exists only so a student who
+ * scanned the wrong project's code is not stuck.
  */
 function CheckInClosed({ onRetry }: { onRetry?: () => void }) {
   const navigate = useNavigate();
@@ -224,11 +227,12 @@ function CheckInClosed({ onRetry }: { onRetry?: () => void }) {
           <p className="type-heading">Check-in has closed</p>
         </div>
         <p className="text-sm">
-          This event stopped taking check-ins at its scheduled end time, so nothing you scan or
-          type now can record you.
+          The check-in window for this event has closed, so nothing you scan or type now can
+          record you.
         </p>
         <p className="type-meta">
-          If you were there, ask your director or section leader to mark the roll for you.
+          If you were there, open the event under Your attendance on the home page and choose
+          “I was here” within 48 hours of the event ending. Your director reviews every request.
         </p>
       </Card>
       {onRetry ? (
@@ -455,6 +459,7 @@ function TodayHint({ programId }: { programId: string | null }) {
   const [retry, setRetry] = useState(0);
   const navigate = useNavigate();
   const now = useNow(30_000);
+  const { graceMinutes } = useCheckinGrace(programId);
 
   useEffect(() => {
     if (!programId) {
@@ -474,8 +479,8 @@ function TodayHint({ programId }: { programId: string | null }) {
         // rehearsal all afternoon.
         const ms = Date.now();
         const chosen =
-          list.find((e) => checkinWindow(e, ms).open && new Date(e.date).getTime() > ms) ??
-          list.find((e) => checkinWindow(e, ms).open) ??
+          list.find((e) => checkinWindow(e, ms, graceMinutes).open && new Date(e.date).getTime() > ms) ??
+          list.find((e) => checkinWindow(e, ms, graceMinutes).open) ??
           list[list.length - 1] ??
           null;
         const session = chosen ? await fetchSessionForEvent(chosen.id) : null;
@@ -493,7 +498,7 @@ function TodayHint({ programId }: { programId: string | null }) {
     return () => {
       cancelled = true;
     };
-  }, [programId, retry]);
+  }, [programId, retry, graceMinutes]);
 
   if (loading) return <Skeleton className="h-24 w-full" />;
   if (error) {
@@ -524,6 +529,9 @@ function TodayHint({ programId }: { programId: string | null }) {
     );
   }
 
+  const checkinWin = checkinWindow(event, now, graceMinutes);
+  const inGrace = checkinWin.open && !event.all_day && now >= Date.parse(event.date);
+
   return (
     <Card>
       <p className="type-label">Today</p>
@@ -533,14 +541,35 @@ function TodayHint({ programId }: { programId: string | null }) {
         {eventTypeLabel(event.event_type)}
       </p>
       <p className="type-meta mt-1.5">
-        {!checkinWindow(event, now).open ? (
-          <span className="font-medium">
-            Check-in closed
-            {event.end_date ? ` at ${fmtTime(event.end_date)}` : " 24 hours after it began"}.
-          </span>
+        {!checkinWin.open ? (
+          <>
+            <span className="font-medium">
+              Check-in closed
+              {Number.isFinite(checkinWin.closesAt)
+                ? ` at ${fmtTime(new Date(checkinWin.closesAt).toISOString())}`
+                : event.all_day
+                  ? " 24 hours after it began"
+                  : ""}
+              .
+            </span>{" "}
+            If you were there, use “I was here” under Your attendance on the home page within 48
+            hours of the event ending.
+          </>
         ) : hasSession ? (
-          <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--cue-green)]">
-            <Timer aria-hidden="true" className="h-4 w-4" /> A code is live right now
+          <>
+            <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--cue-green)]">
+              <Timer aria-hidden="true" className="h-4 w-4" /> A code is live right now
+            </span>
+            {inGrace ? (
+              <span className="font-semibold text-[var(--cue-late)] tabular">
+                {" "}· {checkinClosesLabel(checkinWin.closesAt, now)}
+              </span>
+            ) : null}
+          </>
+        ) : inGrace ? (
+          <span className="font-semibold text-[var(--cue-late)] tabular">
+            {checkinClosesLabel(checkinWin.closesAt, now)} — ask your director or section leader
+            for the code.
           </span>
         ) : (
           "No live code yet — ask your director or section leader."

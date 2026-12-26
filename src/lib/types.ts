@@ -327,7 +327,9 @@ export type NotificationType =
   | "event_changed"
   | "event_cancelled"
   | "workflow_failed"
-  | "feedback_received";
+  | "feedback_received"
+  | "correction_request"
+  | "correction_decision";
 
 /**
  * The caller's own teacher-credential state (migration 035), as the screens read
@@ -383,6 +385,7 @@ export interface NotificationRow {
     event_id?: string;
     event_name?: string;
     request_id?: string;
+    claim_id?: string;
     feedback_id?: string;
     category?: string;
   } | null;
@@ -447,7 +450,9 @@ export interface AttendanceAuditEntry {
   new_status: AttendanceStatus | null;
   old_late: boolean | null;
   new_late: boolean | null;
-  source: "manual" | "bulk" | "check_in" | "absence_request" | "system";
+  source: "manual" | "bulk" | "check_in" | "absence_request" | "correction_request" | "system";
+  /** Set when an approved check-in claim caused the change. */
+  correction_request_id?: string | null;
   reason: string;
   attendance_record_id: string | null;
   event_id: string;
@@ -591,6 +596,10 @@ export interface RpcResult {
   request_id?: string;
   /** `mark_all_notifications_read()`: how many rows were marked. */
   updated?: number;
+  /** `get_checkin_settings()` / `set_checkin_grace_minutes()`: the grace window. */
+  grace_minutes?: number;
+  /** `create_correction_request()`: repeating a pending request returns the same claim. */
+  already_pending?: boolean;
   /** `mark_attendance_bulk()`: how many marks saved and how many were refused. */
   failed?: number;
   /** `list_attendance_history()`: the clamped page size. */
@@ -677,9 +686,50 @@ export interface MyAttendanceRow {
   name: string;
   event_type: string;
   date: string;
+  end_date?: string | null;
+  all_day?: boolean;
+  attendance_requirement?: AttendanceRequirement;
   status: AttendanceStatus;
   attended: boolean;
   checked_in_at: string | null;
+  /** When check-in closed for this event (migration 20261226120000). */
+  checkin_closes_at?: string | null;
+  /** When the 48-hour "I was here" claim window closes. */
+  correction_window_closes_at?: string | null;
+}
+
+/** Pending / Approved / Denied / Superseded — the correction-request vocabulary. */
+export type CorrectionStatus = "pending" | "approved" | "denied" | "superseded";
+/** What the student says their arrival was. */
+export type ClaimedArrival = "on_time" | "late";
+
+/** One correction request as the student or a reviewer sees it. */
+export interface CorrectionRequestRow {
+  id: string;
+  program_id: string;
+  event_id: string;
+  event_name: string;
+  event_date: string;
+  event_end_date: string | null;
+  /** Reviewer queue only: the effective end the elapsed-time label counts from. */
+  event_ended_at?: string | null;
+  event_archived?: boolean;
+  student_id: string;
+  /** Reviewer queue only. */
+  student_name?: string;
+  section_id?: string | null;
+  section?: string;
+  reason: string;
+  claimed_arrival: ClaimedArrival;
+  status: CorrectionStatus;
+  decision_note: string;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
+  reviewed_by_name: string | null;
+  /** Reviewer queue only: the roll's current mark (absent when no record). */
+  current_attendance?: AttendanceStatus;
+  created_at: string;
+  updated_at: string;
 }
 
 /** One row of `get_section_attendance_stats`. */

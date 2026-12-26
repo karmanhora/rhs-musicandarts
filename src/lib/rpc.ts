@@ -5,6 +5,7 @@ import type {
   AbsenceRequestRow,
   AttendanceAuditEntry,
   AttendanceReportResult,
+  CorrectionRequestRow,
   AttendanceStatus,
   BackgroundId,
   DashboardModuleId,
@@ -644,6 +645,65 @@ export const markAttendanceBulk = (
     p_student_ids: studentIds,
     p_status: status,
     p_reason: reason,
+  });
+
+// --- Check-in grace window + "I was here" corrections (20261226120000) -------
+
+/** Any member: the program's check-in grace window and the fixed windows. */
+export const getCheckinSettings = (programId: string) =>
+  callRpc("get_checkin_settings", { p_ensemble: programId });
+
+/** Program manager: set how many minutes after a timed event starts check-in closes. */
+export const setCheckinGraceMinutes = (programId: string, minutes: number) =>
+  callRpc("set_checkin_grace_minutes", { p_ensemble: programId, p_minutes: minutes });
+
+/** Student: file an "I was here" claim for an absent event. */
+export const createCorrectionRequest = (
+  eventId: string,
+  reason: string,
+  claimedArrival: "on_time" | "late"
+) =>
+  callRpc("create_correction_request", {
+    p_event_id: eventId,
+    p_reason: reason,
+    p_claimed_arrival: claimedArrival,
+  });
+
+/** Student: the caller's own correction requests in one program, newest first. */
+export const listMyCorrectionRequests = (programId: string, limit = 50) =>
+  callRpcList<CorrectionRequestRow>("list_my_correction_requests", {
+    p_ensemble: programId,
+    p_limit: limit,
+  });
+
+/** Reviewer queue for check-in claims. Requires `correction.review`. */
+export const listCorrectionRequests = (
+  programId: string,
+  filters: {
+    status?: string;
+    event?: string | null;
+    section?: string | null;
+    limit?: number;
+  } = {}
+) =>
+  callRpcList<CorrectionRequestRow>("list_correction_requests", {
+    p_ensemble: programId,
+    p_status: filters.status ?? "pending",
+    p_event: filters.event ?? null,
+    p_section: filters.section ?? null,
+    p_limit: filters.limit ?? 200,
+  });
+
+/** Reviewer: approve or deny one pending check-in claim, with an optional note. */
+export const decideCorrectionRequest = (
+  requestId: string,
+  decision: "approved" | "denied",
+  note = ""
+) =>
+  callRpc("decide_correction_request", {
+    p_request_id: requestId,
+    p_decision: decision,
+    p_note: note,
   });
 
 // --- Absence requests (20261020113000) --------------------------------------

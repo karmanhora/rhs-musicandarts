@@ -18,7 +18,7 @@ import {
 import { ExpiredCode } from "./ExpiredCode";
 import { fetchAttendance, fetchRoster, fetchSessionForEvent } from "../lib/queries";
 import { startCheckinSession } from "../lib/rpc";
-import { checkinWindow } from "../lib/checkin";
+import { checkinClosesLabel, checkinWindow } from "../lib/checkin";
 import type {
   AttendanceRow,
   CheckinSessionRow,
@@ -27,6 +27,7 @@ import type {
   RpcResult,
 } from "../lib/types";
 import { usePrograms } from "../hooks/usePrograms";
+import { useCheckinGrace } from "../hooks/useCheckinGrace";
 import { eventTypeChip, eventTypeLabel } from "../lib/constants";
 import {
   endOfDay,
@@ -51,6 +52,7 @@ const POLL_MS = 5000;
 export function LiveCheckIn({ event, onExit }: { event: EventRow; onExit: () => void }) {
   const app = usePrograms();
   const programId = app.program?.id ?? null;
+  const { graceMinutes } = useCheckinGrace(programId);
 
   const [session, setSession] = useState<RpcResult | null>(null);
   const [busy, setBusy] = useState(false);
@@ -111,11 +113,14 @@ export function LiveCheckIn({ event, onExit }: { event: EventRow; onExit: () => 
   }, []);
 
   const canRunCode = event.checkin_mode === "qr" || event.checkin_mode === "both";
-  // The event's own end time, not a session's five-minute timer: at that instant
-  // the projector stops being a check-in and becomes the roll. The same rule is
-  // enforced by `record_checkin_for_session`, so no code shown here would work
-  // after it either — the screen just stops pretending otherwise.
-  const ended = !checkinWindow(event, nowMs).open;
+  // The event's own check-in close, not a session's five-minute timer: start +
+  // the program's grace window for a timed event, the saved end for an all-day
+  // one. At that instant the projector stops being a check-in and becomes the
+  // roll. The same rule is enforced by `record_checkin_for_session`, so no code
+  // shown here would work after it either.
+  const checkinWin = checkinWindow(event, nowMs, graceMinutes);
+  const ended = !checkinWin.open;
+  const inGrace = !ended && !event.all_day && nowMs >= Date.parse(event.date);
 
   /**
    * Adopt the session the database currently holds.
@@ -393,6 +398,11 @@ export function LiveCheckIn({ event, onExit }: { event: EventRow; onExit: () => 
             <span>
               {relativeDay(event.date)} · {event.all_day ? "All day" : fmtTime(event.date)}
             </span>
+            {inGrace ? (
+              <span className="font-semibold text-[var(--cue-late)] tabular">
+                {checkinClosesLabel(checkinWin.closesAt, nowMs)}
+              </span>
+            ) : null}
           </p>
         </div>
         <Button
@@ -434,9 +444,13 @@ export function LiveCheckIn({ event, onExit }: { event: EventRow; onExit: () => 
             <p className="type-title">Check-in has ended</p>
           </div>
           <p className="text-sm">
-            This event closed at its end time
-            {event.end_date ? ` (${fmtTime(event.end_date)})` : ""}, so no code can be started or
-            scanned for it any more. Anyone who scanned before then is already on the roll below.
+            {event.all_day
+              ? `This event closed at its end time${event.end_date ? ` (${fmtTime(event.end_date)})` : ""}`
+              : Number.isFinite(checkinWin.closesAt)
+                ? `Check-in closed at ${fmtTime(new Date(checkinWin.closesAt).toISOString())} — ${graceMinutes} minutes after the event started`
+                : "Check-in for this event has closed"}
+            , so no code can be started or scanned for it any more. Anyone who checked in before then
+            is already on the roll below.
           </p>
           <p className="type-meta">
             Still need to mark people? The Attendance screen takes the roll for this event, and the

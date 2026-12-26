@@ -28,9 +28,15 @@ import {
   listMyAbsenceRequests,
   withdrawAbsenceRequest,
 } from "../lib/rpc";
-import type { AbsenceRequestRow, AbsenceStatus, EventRow, MyAbsenceRequestRow } from "../lib/types";
+import type {
+  AbsenceRequestRow,
+  AbsenceStatus,
+  EventRow,
+  MyAbsenceRequestRow,
+} from "../lib/types";
 import { usePrograms } from "../hooks/usePrograms";
 import posthog from "../lib/posthog";
+import { CorrectionReviewQueue } from "../components/CorrectionReviewQueue";
 import {
   ABSENCE_STATUS_CHIP,
   ABSENCE_STATUS_LABEL,
@@ -90,6 +96,7 @@ export function AbsenceScreen() {
   // other, which is what stops a request being approved by its author.
   const canRequest = app.can("absence.request_self");
   const canReview = app.can("absence.review");
+  const canClaims = app.can("correction.review");
 
   const [events, setEvents] = useState<EventRow[] | null>(null);
   const [mine, setMine] = useState<MyAbsenceRequestRow[] | null>(null);
@@ -113,6 +120,10 @@ export function AbsenceScreen() {
   const [decisionNote, setDecisionNote] = useState("");
   const [savingDecision, setSavingDecision] = useState(false);
   const [resubmitting, setResubmitting] = useState<string | null>(null);
+
+  // Bumped by the Refresh button below to reload the check-in claims queue,
+  // which owns its own loading state and decision sheet.
+  const [claimsRefreshKey, setClaimsRefreshKey] = useState(0);
 
   const loadBase = useCallback(async () => {
     if (!programId) return;
@@ -194,6 +205,28 @@ export function AbsenceScreen() {
     () => (queue ?? []).filter((r) => r.status === "pending").length,
     [queue]
   );
+
+  // One reviewer workspace, two queues. When a person holds only one review
+  // capability the tabs disappear and the queue they can use is the only view.
+  const requestedClaimsTab = params.get("tab") === "claims";
+  const showTabs = (canRequest || canReview) && canClaims;
+  const view: "absences" | "claims" = showTabs
+    ? requestedClaimsTab
+      ? "claims"
+      : "absences"
+    : canClaims
+      ? "claims"
+      : "absences";
+
+  function selectView(next: "absences" | "claims") {
+    const nextParams: Record<string, string> = {};
+    if (next === "claims") nextParams.tab = "claims";
+    else {
+      const wanted = params.get("event");
+      if (wanted) nextParams.event = wanted;
+    }
+    setParams(nextParams, { replace: true });
+  }
 
   const sectionOptions = useMemo(
     () => app.sections.map((s) => ({ value: s.id, label: s.name })),
@@ -293,6 +326,18 @@ export function AbsenceScreen() {
     );
   }
 
+  const claimsOnly = view === "claims" && !canReview && !canRequest;
+  const pageNote =
+    view === "claims"
+      ? canReview
+        ? "Answer “I was here” check-in claims, alongside absence requests."
+        : "Answer “I was here” check-in claims from your students."
+      : canReview && canRequest
+        ? "Ask to miss an event, and answer the requests your students send."
+        : canReview
+          ? "Requests from your students, and the decisions you have made."
+          : "Ask to miss an event, and read the answer here.";
+
   return (
     <div className="mx-auto max-w-6xl px-4 py-5 pb-10 sm:px-6 sm:py-6">
       <div className="cue-stagger space-y-8">
@@ -300,18 +345,23 @@ export function AbsenceScreen() {
 
         <PageHeader
           kicker={app.program?.short_name || app.program?.name || "Program"}
-          title="Absences"
-          note={
-            canReview && canRequest
-              ? "Ask to miss an event, and answer the requests your students send."
-              : canReview
-                ? "Requests from your students, and the decisions you have made."
-                : "Ask to miss an event, and read the answer here."
-          }
+          title={claimsOnly ? "Check-in claims" : "Absences"}
+          note={pageNote}
         />
 
+        {showTabs ? (
+          <SegmentedControl<"absences" | "claims">
+            value={view}
+            onChange={selectView}
+            options={[
+              { value: "absences", label: "Absence requests" },
+              { value: "claims", label: "Check-in claims" },
+            ]}
+          />
+        ) : null}
+
         {/* --- the student half --- */}
-        {canRequest ? (
+        {view === "absences" && canRequest ? (
           <section aria-labelledby="ask-absence">
             <SectionTitle className="mb-3">
               <span id="ask-absence">Ask to miss an event</span>
@@ -463,7 +513,7 @@ export function AbsenceScreen() {
         ) : null}
 
         {/* --- the reviewer half --- */}
-        {canReview ? (
+        {view === "absences" && canReview ? (
           <section aria-labelledby="review-queue">
             <SectionTitle
               className="mb-3"
@@ -593,12 +643,22 @@ export function AbsenceScreen() {
           </section>
         ) : null}
 
-        {!canRequest && !canReview ? (
+        {/* --- check-in claims queue ("I was here") --- */}
+        {view === "claims" && canClaims ? (
+          <CorrectionReviewQueue
+            programId={programId}
+            events={events}
+            sectionOptions={sectionOptions}
+            refreshKey={claimsRefreshKey}
+          />
+        ) : null}
+
+        {!canRequest && !canReview && !canClaims ? (
           <div className="cue-card rounded-[var(--radius-panel)]">
             <EmptyState
               icon={<CalendarDays className="h-4 w-4" />}
               title="No absence tools here"
-              body="Your role in this program does not include requesting or reviewing absences."
+              body="Your role in this program does not include requesting or reviewing absences or check-in claims."
             />
           </div>
         ) : null}
@@ -672,6 +732,7 @@ export function AbsenceScreen() {
         onClick={() => {
           void loadBase();
           void loadQueue();
+          setClaimsRefreshKey((key) => key + 1);
         }}
       >
         Refresh

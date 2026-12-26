@@ -18,6 +18,10 @@ import { relativeDay } from "../lib/date";
  */
 export function notificationTarget(n: NotificationRow): string {
   if (n.type === "absence_request" || n.type === "absence_decision") return "/absences";
+  // A reviewer opens the claims tab of the same workspace; a student's
+  // decision sends them home, where the event row shows the new status.
+  if (n.type === "correction_request") return "/absences?tab=claims";
+  if (n.type === "correction_decision") return "/";
   if (n.type === "feedback_received") return "/feedback/inbox";
   if (n.type === "workflow_failed") return "/attendance";
   if (n.payload?.event_id) return "/calendar";

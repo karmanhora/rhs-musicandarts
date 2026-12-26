@@ -237,6 +237,7 @@ const permissions = [
   "attendance.export_reports",
   "absence.request_self",
   "absence.review",
+  "correction.review",
   "events.view_program",
   "calendar.view_sources",
 ];
@@ -328,6 +329,9 @@ const RPC_RESULTS = {
     { section: "Percussion and colorguard", pct: 76, present: 6, total: 8 },
   ],
   get_join_code: { ok: true, code: "RHSBAND" },
+  get_checkin_settings: { ok: true, grace_minutes: 60, late_minutes: 10, correction_window_hours: 48 },
+  list_my_correction_requests: [],
+  list_correction_requests: [],
   get_digest_reachability: {
     ok: true,
     reachable: 24,

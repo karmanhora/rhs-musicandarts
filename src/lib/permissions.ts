@@ -34,6 +34,7 @@ export type PermissionCode =
   | "attendance.export_reports"
   | "absence.request_self"
   | "absence.review"
+  | "correction.review"
   | "events.view_program"
   | "calendar.view_sources"
   | "attendance.view_analytics"
@@ -119,6 +120,7 @@ export const PERMISSIONS: PermissionMeta[] = [
 
   { code: "absence.request_self", label: "Request an absence", description: "Ask a director to excuse you from an upcoming event.", category: "absence", scope: "self", delegable: true },
   { code: "absence.review", label: "Review absence requests", description: "See, approve and deny students' absence requests for this program.", category: "absence", scope: "program", delegable: true },
+  { code: "correction.review", label: "Review check-in requests", description: "See, approve and deny students' \"I was here\" check-in requests for this program.", category: "absence", scope: "program", delegable: true },
 
   { code: "events.view_program", label: "View program events", description: "See this program's calendar and events.", category: "events", scope: "program", delegable: true },
   { code: "calendar.view_sources", label: "View calendar settings", description: "See connected calendar feeds for this program.", category: "calendar", scope: "program", delegable: true },
@@ -198,6 +200,7 @@ export const ROLE_PERMISSION_FALLBACK: Record<Role, PermissionCode[]> = {
     "attendance.manage_events",
     "calendar.view_sources",
     "absence.request_self",
+    "correction.review",
   ],
   director: [
     "profile.view_self",
@@ -222,6 +225,7 @@ export const ROLE_PERMISSION_FALLBACK: Record<Role, PermissionCode[]> = {
     "program.manage_settings",
     "absence.request_self",
     "absence.review",
+    "correction.review",
     "attendance.export_reports",
   ],
 };

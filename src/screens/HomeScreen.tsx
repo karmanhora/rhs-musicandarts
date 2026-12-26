@@ -7,6 +7,7 @@ import {
   ClipboardCheck,
   MapPin,
   QrCode,
+  Timer,
   UserRound,
 } from "lucide-react";
 import {
@@ -30,17 +31,20 @@ import {
 } from "../components/ui";
 import { fetchAttendance, fetchEvents } from "../lib/queries";
 import type { EmbeddedMembership } from "../lib/queries";
-import { getMyAttendancePct, getMyAttendanceTrend } from "../lib/rpc";
-import type { EventRow, MyAttendanceRow } from "../lib/types";
+import { getMyAttendancePct, getMyAttendanceTrend, listMyCorrectionRequests } from "../lib/rpc";
+import type { CorrectionRequestRow, EventRow, MyAttendanceRow } from "../lib/types";
 import { PersonalizationPrompt } from "../components/PersonalizationPrompt";
 import { SectionChooserSheet } from "../components/SectionChooserSheet";
+import { AttendanceClaim } from "../components/AttendanceClaim";
 import { usePrograms } from "../hooks/usePrograms";
+import { useCheckinGrace } from "../hooks/useCheckinGrace";
+import { useNow } from "../hooks/useNow";
+import { checkinClosesLabel, checkinWindow } from "../lib/checkin";
+import { attendanceRowBadge } from "../lib/corrections";
 import { usePreferences } from "../hooks/usePreferences";
 import type { DashboardModuleId } from "../lib/types";
 import {
   ATTENDANCE_REQUIREMENT_LABEL,
-  ATTENDANCE_STATUS_CHIP,
-  ATTENDANCE_STATUS_LABEL,
   eventTypeChip,
   eventTypeLabel,
   ROLE_LABEL,
@@ -103,6 +107,8 @@ export function HomeScreen() {
 
   const [events, setEvents] = useState<EventRow[] | null>(null);
   const [attendanceRows, setAttendanceRows] = useState<MyAttendanceRow[]>([]);
+  const [claims, setClaims] = useState<CorrectionRequestRow[]>([]);
+  const { graceMinutes } = useCheckinGrace(programId);
   const [checkedInEventId, setCheckedInEventId] = useState<string | null>(null);
   const [checkedInAt, setCheckedInAt] = useState<string | null>(null);
   const [percentage, setPercentage] = useState<number | null>(null);
@@ -114,7 +120,7 @@ export function HomeScreen() {
     if (!programId) return;
     try {
       setError(null);
-      const [list, todayAttendance, myPct, myTrend] = await Promise.all([
+      const [list, todayAttendance, myPct, myTrend, myClaims] = await Promise.all([
         fetchEvents(programId),
         profileId
           ? fetchAttendance(programId, {
@@ -123,7 +129,10 @@ export function HomeScreen() {
             })
           : Promise.resolve([]),
         getMyAttendancePct(programId),
-        getMyAttendanceTrend(programId, 6),
+        // Read deeper than the six rows shown: an absent event stays claimable
+        // for 48 hours even after newer events have filled the visible list.
+        getMyAttendanceTrend(programId, 20),
+        listMyCorrectionRequests(programId, 50),
       ]);
       setEvents(list);
 
@@ -137,6 +146,7 @@ export function HomeScreen() {
           : null
       );
       setAttendanceRows(myTrend.rows);
+      setClaims(myClaims.rows);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not load your dashboard.");
     } finally {
@@ -160,7 +170,7 @@ export function HomeScreen() {
     };
   }, [load]);
 
-  const now = Date.now();
+  const now = useNow(30_000);
   const firstName =
     (app.profile?.display_name || app.profile?.full_name || "there").split(/\s+/)[0] ?? "there";
 
@@ -176,8 +186,19 @@ export function HomeScreen() {
 
   const nextEvent = todayEvent ?? upcoming[0] ?? null;
   const alsoUpcoming = upcoming.filter((e) => e.id !== nextEvent?.id).slice(0, 4);
-  const missed = attendanceRows.filter((r) => r.status === "absent" || r.status === "late").length;
+  // The card still lists the six most recent events; anything older is kept
+  // in state only so its "I was here" action is not lost.
+  const recentAttendance = attendanceRows.slice(0, 6);
+  const missed = recentAttendance.filter((r) => {
+    if (r.status === "late") return true;
+    if (r.status !== "absent") return false;
+    // An event still inside its grace window is not a miss yet.
+    return attendanceRowBadge(r, claims, now, graceMinutes).key !== "checkin_open";
+  }).length;
   const isNextToday = nextEvent?.id === todayEvent?.id;
+  const nextWindow = nextEvent ? checkinWindow(nextEvent, now, graceMinutes) : null;
+  const nextStarted = nextEvent ? Date.parse(nextEvent.date) <= now : false;
+  const nextInGrace = Boolean(nextWindow?.open && nextStarted && !nextEvent?.all_day);
   /** Their section *is* their marking scope, so moving it is a director's call. */
   const sectionScoped =
     app.can("attendance.mark_section") && !app.can("attendance.mark_present");
@@ -365,6 +386,13 @@ export function HomeScreen() {
                     <span className="text-[0.8125rem] text-[var(--cue-stage-ink)]/75">
                       No code for this one — staff mark the roll during the event.
                     </span>
+                  ) : nextWindow && !nextWindow.open ? (
+                    <span className="max-w-xs text-[0.8125rem] leading-relaxed text-[var(--cue-stage-ink)]/75">
+                      Check-in has closed for this event.
+                      {app.isStaff
+                        ? " The roll is still open below."
+                        : " If you were there, use “I was here” under Your attendance."}
+                    </span>
                   ) : (
                     <button
                       type="button"
@@ -386,11 +414,18 @@ export function HomeScreen() {
                 </div>
 
                 {nextEvent.checkin_mode === "qr" || nextEvent.checkin_mode === "both" ? (
-                  <p className="text-[0.75rem] text-[var(--cue-stage-ink)]/60">
-                    {app.isStaff
-                      ? "Project the code and students scan it."
-                      : "Scan the code on the screen, or type the eight characters."}
-                  </p>
+                  nextInGrace && nextWindow ? (
+                    <p className="inline-flex items-center gap-2 text-[0.8125rem] font-semibold text-[var(--cue-gold-on-brand)] tabular">
+                      <Timer aria-hidden="true" className="h-4 w-4" />
+                      {checkinClosesLabel(nextWindow.closesAt, now)}
+                    </p>
+                  ) : (
+                    <p className="text-[0.75rem] text-[var(--cue-stage-ink)]/60">
+                      {app.isStaff
+                        ? "Project the code and students scan it."
+                        : "Scan the code on the screen, or type the eight characters."}
+                    </p>
+                  )
                 ) : null}
               </div>
             </div>
@@ -508,35 +543,49 @@ export function HomeScreen() {
                             : "Needs attention"}
                       </p>
                       <p className="type-meta mt-1">
-                        Across the last {attendanceRows.length}{" "}
-                        {attendanceRows.length === 1 ? "recorded event" : "recorded events"}
+                        Across the last {recentAttendance.length}{" "}
+                        {recentAttendance.length === 1 ? "recorded event" : "recorded events"}
                         {missed > 0 ? ` · ${missed} missed or late` : " · nothing missed"}
                       </p>
                     </div>
                   </div>
 
-                  {attendanceRows.length > 0 ? (
+                  {recentAttendance.length > 0 ? (
                     <ul className="cue-list">
-                      {attendanceRows.map((row) => (
-                        <li key={row.id} className="flex items-center gap-4 px-4 py-2.5">
-                          <DayMark iso={row.date} className="w-12 pr-2" />
-                          <span className="min-w-0 flex-1">
-                            <span className="block truncate text-[0.9375rem] font-semibold">
-                              {row.name}
-                            </span>
-                            <span className="type-meta">
-                              {relativeDay(row.date)} · {eventTypeLabel(row.event_type)}
-                            </span>
-                          </span>
-                          {/* Keyed by status so a corrected mark visibly lands. */}
-                          <Badge
-                            key={row.status}
-                            className={cn("cue-status-pop", ATTENDANCE_STATUS_CHIP[row.status])}
-                          >
-                            {ATTENDANCE_STATUS_LABEL[row.status]}
-                          </Badge>
-                        </li>
-                      ))}
+                      {recentAttendance.map((row) => {
+                        const badge = attendanceRowBadge(row, claims, now, graceMinutes);
+                        return (
+                          <li key={row.id} className="flex items-start gap-4 px-4 py-3">
+                            <DayMark iso={row.date} className="w-12 pr-2" />
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-start gap-3">
+                                <span className="min-w-0 flex-1">
+                                  <span className="block truncate text-[0.9375rem] font-semibold">
+                                    {row.name}
+                                  </span>
+                                  <span className="type-meta">
+                                    {relativeDay(row.date)} · {eventTypeLabel(row.event_type)}
+                                  </span>
+                                </span>
+                                {/* Keyed by status so a corrected mark visibly lands; an
+                                    open grace window reads "Check-in open", not "Absent". */}
+                                <Badge
+                                  key={badge.key}
+                                  className={cn("cue-status-pop", badge.chip)}
+                                >
+                                  {badge.label}
+                                </Badge>
+                              </div>
+                              <AttendanceClaim
+                                row={row}
+                                claims={claims}
+                                graceMinutes={graceMinutes}
+                                onChanged={load}
+                              />
+                            </div>
+                          </li>
+                        );
+                      })}
                     </ul>
                   ) : (
                     <EmptyState

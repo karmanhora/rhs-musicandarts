@@ -35,11 +35,13 @@ import {
   useToast,
 } from "../components/ui";
 import { MakeupEmailPanel } from "../components/MakeupEmailComposer";
+import { CheckinGraceSetting } from "../components/CheckinGraceSetting";
 import { fetchAttendance, fetchEvents, fetchRoster, fetchStaffNotes } from "../lib/queries";
 import { markAttendanceBulk, overrideAttendanceWithReason } from "../lib/rpc";
 import { checkinWindow } from "../lib/checkin";
 import posthog from "../lib/posthog";
 import { useNow } from "../hooks/useNow";
+import { useCheckinGrace } from "../hooks/useCheckinGrace";
 import type { AttendanceRow, AttendanceStatus, EventRow, RosterMember } from "../lib/types";
 import { usePrograms } from "../hooks/usePrograms";
 import {
@@ -72,6 +74,17 @@ const STATUS_OPTIONS: { value: AttendanceStatus; label: string }[] = [
   { value: "not_required", label: "Not required" },
   { value: "absent", label: "Absent" },
 ];
+
+/** The three marks a multi-select bulk action can apply in one request. */
+const BULK_STATUS_OPTIONS: { value: "present" | "late" | "excused"; label: string }[] = [
+  { value: "present", label: "present" },
+  { value: "late", label: "late" },
+  { value: "excused", label: "excused" },
+];
+
+function bulkStatusLabel(status: "present" | "late" | "excused" | null): string {
+  return BULK_STATUS_OPTIONS.find((o) => o.value === status)?.label ?? status ?? "";
+}
 
 /** Closest to now first, and today always wins — that is the roll you mark. */
 function rank(event: EventRow): number {
@@ -127,8 +140,18 @@ export function AttendanceScreen() {
   const [draftReason, setDraftReason] = useState("");
   const [saving, setSaving] = useState(false);
   const [busyStudent, setBusyStudent] = useState<string | null>(null);
-  const [bulkOpen, setBulkOpen] = useState(false);
   const [bulking, setBulking] = useState(false);
+
+  // Multi-select bulk action: tick students, then mark them Present / Late /
+  // Excused in one `mark_attendance_bulk` call (each change audit-logged).
+  const [selection, setSelection] = useState<Set<string>>(new Set());
+  const [selectedBulkStatus, setSelectedBulkStatus] = useState<
+    "present" | "late" | "excused" | null
+  >(null);
+
+  // Program check-in grace window (director-adjustable, 5–240 min, default 60).
+  const { graceMinutes, setGraceMinutes } = useCheckinGrace(programId);
+  const canManageGrace = app.can("program.manage_settings");
 
   const selected = useMemo(
     () => (events ?? []).find((e) => e.id === selectedId) ?? null,
@@ -153,6 +176,11 @@ export function AttendanceScreen() {
   useEffect(() => {
     void loadBase();
   }, [loadBase]);
+
+  // A new event is a new roll: never carry a selection across events.
+  useEffect(() => {
+    setSelection(new Set());
+  }, [selectedId]);
 
   // Pick a sensible default once, then leave the choice alone.
   useEffect(() => {
@@ -201,7 +229,7 @@ export function AttendanceScreen() {
 
   const nowMs = useNow(30_000);
   /** Still taking check-ins, so the roll is a live surface rather than a record. */
-  const liveRoll = selected ? checkinWindow(selected, nowMs).open : false;
+  const liveRoll = selected ? checkinWindow(selected, nowMs, graceMinutes).open : false;
 
   // While the event can still take check-ins, the roll re-reads itself: a scan
   // from the room, or a mark another staff member made, lands without anyone
@@ -302,6 +330,30 @@ export function AttendanceScreen() {
     return options;
   }, [students, app.sections]);
 
+  const allVisibleSelected =
+    visible.length > 0 && visible.every((s) => selection.has(s.user_id));
+
+  function toggleStudent(studentId: string) {
+    setSelection((prev) => {
+      const next = new Set(prev);
+      if (next.has(studentId)) next.delete(studentId);
+      else next.add(studentId);
+      return next;
+    });
+  }
+
+  function toggleAllVisible() {
+    setSelection((prev) => {
+      const next = new Set(prev);
+      if (allVisibleSelected) {
+        for (const s of visible) next.delete(s.user_id);
+      } else {
+        for (const s of visible) next.add(s.user_id);
+      }
+      return next;
+    });
+  }
+
   // --- writes --------------------------------------------------------------
   const existingNote = useCallback(
     (studentId: string) => {
@@ -394,26 +446,37 @@ export function AttendanceScreen() {
   }
 
   /**
-   * One request for the whole bulk action. Previously the roll sent a mark per
-   * student, so the change history could not tell a bulk save from forty
-   * separate corrections; the server records every entry with source = bulk.
+   * The stage's "Mark N present" shortcut now feeds the same multi-select bulk
+   * action as ticking students by hand: it selects everyone still unmarked and
+   * opens the Present confirmation. Cancelling leaves them selected, so the
+   * director can switch to Late or Excused instead of using a second flow.
    */
-  async function markAllRemaining() {
-    if (!selected) return;
-    const remaining = students.filter((s) => !byStudent.has(s.user_id));
-    if (remaining.length === 0) {
-      setBulkOpen(false);
-      return;
-    }
+  function selectUnmarkedForPresent() {
+    const ids = students.filter((s) => !byStudent.has(s.user_id)).map((s) => s.user_id);
+    if (ids.length === 0) return;
+    setSelection(new Set(ids));
+    setSelectedBulkStatus("present");
+  }
+
+  /**
+   * Multi-select bulk fix (for the days the QR display fails): one request marks
+   * every ticked student with the chosen status. The RPC records each change
+   * with source = bulk in the audit table, and a saved mark auto-resolves that
+   * student's pending "I was here" claims.
+   */
+  async function markSelected(status: "present" | "late" | "excused") {
+    if (!selected || selection.size === 0) return;
+    const ids = [...selection];
+    const word = bulkStatusLabel(status);
     setBulking(true);
     const { result, error: rpcError } = await markAttendanceBulk(
       selected.id,
-      remaining.map((s) => s.user_id),
-      "present",
-      "Marked the remaining students present"
+      ids,
+      status,
+      `Bulk marked ${word} from the roll`
     );
     setBulking(false);
-    setBulkOpen(false);
+    setSelectedBulkStatus(null);
     await loadAttendance();
     if (rpcError || !result?.ok) {
       const updated = result?.updated ?? 0;
@@ -422,16 +485,17 @@ export function AttendanceScreen() {
           result?.message ||
           (updated > 0
             ? `Marked ${updated}, but ${result?.failed ?? "some"} would not save.`
-            : "Could not mark everyone present.")
+            : `Could not mark the selected students ${word}.`)
       );
       return;
     }
     posthog.capture("attendance_bulk_marked", {
       event_id: selected.id,
-      student_count: remaining.length,
-      status: "present",
+      student_count: ids.length,
+      status,
     });
-    toast.success(`Marked ${remaining.length} present.`);
+    toast.success(`Marked ${ids.length} ${ids.length === 1 ? "student" : "students"} ${word}.`);
+    setSelection(new Set());
   }
 
   if (!programId) {
@@ -509,7 +573,7 @@ export function AttendanceScreen() {
                   {counts.unmarked > 0 ? (
                     <button
                       type="button"
-                      onClick={() => setBulkOpen(true)}
+                      onClick={selectUnmarkedForPresent}
                       className="motion-press inline-flex min-h-11 items-center gap-2 rounded-[var(--radius-control)] bg-[var(--cue-stage-ink)] px-4 text-sm font-semibold text-[var(--cue-forest)] hover:-translate-y-px hover:bg-white"
                     >
                       <Check aria-hidden="true" className="h-4 w-4" />
@@ -571,6 +635,15 @@ export function AttendanceScreen() {
               </>
             )}
           </Alert>
+        ) : null}
+
+        {canManageGrace ? (
+          <CheckinGraceSetting
+            programId={programId}
+            programName={app.program?.name ?? "This program"}
+            graceMinutes={graceMinutes}
+            onSaved={setGraceMinutes}
+          />
         ) : null}
 
         {events === null ? (
@@ -693,16 +766,73 @@ export function AttendanceScreen() {
                   />
                 </div>
               ) : (
-                <table className="hairline-t w-full text-left">
-                  <thead className="hidden sm:table-header-group">
+                <>
+                {selection.size > 0 ? (
+                  <div
+                    role="group"
+                    aria-label="Bulk actions"
+                    className="hairline-t flex flex-wrap items-center gap-x-3 gap-y-1 bg-[var(--cue-raised)] px-4 py-2"
+                  >
+                    <div className="mr-auto flex items-center gap-1">
+                      <span className="type-label" aria-live="polite">
+                        {selection.size} selected
+                      </span>
+                      <Button size="sm" variant="ghost" onClick={() => setSelection(new Set())}>
+                        Clear
+                      </Button>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button
+                        size="sm"
+                        icon={<Check className="h-4 w-4" />}
+                        onClick={() => setSelectedBulkStatus("present")}
+                      >
+                        Present
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => setSelectedBulkStatus("late")}
+                      >
+                        Late
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => setSelectedBulkStatus("excused")}
+                      >
+                        Excused
+                      </Button>
+                    </div>
+                  </div>
+                ) : null}
+                <table className="hairline-t w-full table-fixed text-left">
+                  <thead className="table-header-group">
                     <tr className="border-b border-[var(--cue-line)]">
-                      <th scope="col" className="type-label px-4 py-2 font-semibold">
+                      <th scope="col" className="w-9 px-1 py-1 sm:w-10">
+                        <label className="flex min-h-11 cursor-pointer items-center justify-center">
+                          <input
+                            type="checkbox"
+                            checked={allVisibleSelected}
+                            onChange={toggleAllVisible}
+                            aria-label="Select everyone shown"
+                            className="h-4 w-4 accent-[var(--cue-green)]"
+                          />
+                        </label>
+                      </th>
+                      <th scope="col" className="type-label px-2 py-2 font-semibold">
                         Student
                       </th>
-                      <th scope="col" className="type-label px-3 py-2 font-semibold">
+                      <th
+                        scope="col"
+                        className="type-label hidden w-52 px-3 py-2 font-semibold sm:table-cell"
+                      >
                         Section
                       </th>
-                      <th scope="col" className="type-label px-4 py-2 text-right font-semibold">
+                      <th
+                        scope="col"
+                        className="type-label w-[10.5rem] px-2 py-2 text-right font-semibold sm:w-[13rem] sm:px-3"
+                      >
                         Mark
                       </th>
                     </tr>
@@ -712,25 +842,42 @@ export function AttendanceScreen() {
                       const row = byStudent.get(student.user_id);
                       const name = student.profile.display_name || student.profile.full_name;
                       const note = row ? notes.get(row.id) : undefined;
+                      const picked = selection.has(student.user_id);
                       return (
                         <tr
                           key={student.user_id}
-                          className="border-t border-[var(--cue-line)] first:border-t-0 hover:bg-[var(--cue-raised)]"
+                          className={cn(
+                            "border-t border-[var(--cue-line)] first:border-t-0 hover:bg-[var(--cue-raised)]",
+                            picked && "bg-[var(--cue-raised)]"
+                          )}
                         >
-                          <td className="px-2 py-1.5">
+                          <td className="w-10 px-1 py-1.5 align-middle">
+                            <label className="flex min-h-11 cursor-pointer items-center justify-center">
+                              <input
+                                type="checkbox"
+                                checked={picked}
+                                onChange={() => toggleStudent(student.user_id)}
+                                aria-label={`Select ${name}`}
+                                className="h-4 w-4 accent-[var(--cue-green)]"
+                              />
+                            </label>
+                          </td>
+                          <td className="min-w-0 px-1.5 py-1.5 sm:px-2">
                             <button
                               type="button"
                               onClick={() => openEditor(student)}
-                              className="flex min-h-11 w-full items-center gap-3 rounded-[var(--radius-control)] px-2 py-1 text-left"
+                              className="flex min-h-11 w-full min-w-0 items-center gap-2 rounded-[var(--radius-control)] px-1 py-1 text-left sm:gap-3 sm:px-2"
                             >
-                              <Avatar
-                                name={name}
-                                path={student.profile.avatar_path}
-                                url={student.profile.avatar_url}
-                                size={28}
-                              />
-                              <span className="min-w-0">
-                                <span className="flex items-center gap-1.5">
+                              <span className="hidden sm:inline-flex">
+                                <Avatar
+                                  name={name}
+                                  path={student.profile.avatar_path}
+                                  url={student.profile.avatar_url}
+                                  size={28}
+                                />
+                              </span>
+                              <span className="min-w-0 flex-1">
+                                <span className="flex min-w-0 items-center gap-1.5">
                                   <span className="truncate font-semibold">{name}</span>
                                   {note ? (
                                     <StickyNote
@@ -748,9 +895,9 @@ export function AttendanceScreen() {
                           <td className="type-meta hidden px-3 py-2 sm:table-cell">
                             {student.section_name || "No section"}
                           </td>
-                          <td className="px-3 py-2 text-right">
+                          <td className="px-2 py-2 text-right sm:px-3">
                             {row ? (
-                              <div className="flex flex-wrap items-center justify-end gap-2">
+                              <div className="flex flex-wrap items-center justify-end gap-1.5 sm:gap-2">
                                 <button
                                   type="button"
                                   onClick={() => openEditor(student)}
@@ -808,6 +955,7 @@ export function AttendanceScreen() {
                     })}
                   </tbody>
                 </table>
+                </>
               )}
             </div>
 
@@ -819,6 +967,10 @@ export function AttendanceScreen() {
               a one-tap button that clears it. “Not required” tells the app this student was not
               expected at this event: it leaves them out of the percentage and the make-up email,
               and Required takes it back.
+            </p>
+            <p className="type-meta mt-1.5 px-1">
+              Tick students to mark several Present, Late or Excused in one action — each change is
+              written to the change history.
             </p>
           </section>
 
@@ -965,14 +1117,26 @@ export function AttendanceScreen() {
       </Sheet>
 
       <ConfirmSheet
-        open={bulkOpen}
-        title="Mark everyone present?"
-        body={`Every student who has no mark yet (${counts.unmarked}) will be marked present for this event. You can still change anyone afterwards.`}
-        confirmLabel="Mark present"
+        open={selectedBulkStatus !== null}
+        title={
+          selectedBulkStatus
+            ? `Mark ${selection.size} ${selection.size === 1 ? "student" : "students"} ${bulkStatusLabel(
+                selectedBulkStatus
+              )}?`
+            : "Mark selected students?"
+        }
+        body={`This saves the same mark for ${selection.size} selected ${
+          selection.size === 1 ? "student" : "students"
+        } in one action. Every change is audit-logged, and any pending “I was here” claim for them is resolved as staff already fixed the roll.`}
+        confirmLabel={selectedBulkStatus ? `Mark ${bulkStatusLabel(selectedBulkStatus)}` : "Mark"}
         tone="accent"
         loading={bulking}
-        onCancel={() => setBulkOpen(false)}
-        onConfirm={() => void markAllRemaining()}
+        onCancel={() => {
+          if (!bulking) setSelectedBulkStatus(null);
+        }}
+        onConfirm={() => {
+          if (selectedBulkStatus) void markSelected(selectedBulkStatus);
+        }}
       />
     </div>
   );
